@@ -1,0 +1,14 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+{{- if (index .Values "node-feature-discovery" "enabled") }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ index .Values "node-feature-discovery" "namespaceOverride" }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+  annotations:
+    # Without this, uninstalling our helm chart deletes this namespace,
+    # and the NFD subchart's post-delete hook fails.
+    helm.sh/resource-policy: keep
+{{- end }}

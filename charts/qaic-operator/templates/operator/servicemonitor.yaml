@@ -1,0 +1,22 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+{{- if and .Values.monitoring.operator.enabled .Values.monitoring.operator.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "qaic-operator.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "qaic-operator.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: metrics
+      scheme: {{ if .Values.monitoring.operator.secure }}https{{ else }}http{{ end }}
+      {{- if .Values.monitoring.operator.secure }}
+      tlsConfig:
+        insecureSkipVerify: {{ .Values.monitoring.operator.serviceMonitor.insecureSkipVerify }}
+      {{- end }}
+{{- end }}

@@ -1,0 +1,126 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+
+replicaCount: 1
+
+image:
+  # An empty value selects the release repository for release charts and the
+  # -dev repository for CI charts. Set it to override that choice.
+  repository: ""
+  # Defaults to the chart appVersion.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# Registry and namespace containing the operator-managed DRA driver image.
+# PLACEHOLDER: replace ghcr.io/PLACEHOLDER (here, in kernel-module-management
+# workerImage, and in templates/_helpers.tpl) with the public ghcr.io namespace.
+draRepository: "ghcr.io/PLACEHOLDER"
+# DRA driver image name. An empty value selects the release or development image
+# name based on the chart appVersion.
+draImage: ""
+# DRA driver image tag. Defaults to this chart's appVersion when left empty.
+draTag: ""
+
+controller:
+  leaderElect: true
+  # Must be in :<port> form. The port is used for liveness and readiness probes.
+  healthProbeBindAddress: ":8081"
+  # Set to false to skip creating a default QAICClusterConfig and QAICDriver
+  # at startup. Useful in CI environments where tests manage their own CRs.
+  bootstrapDefaultCRs: false
+
+monitoring:
+  operator:
+    enabled: false
+    port: 8443
+    secure: false
+    serviceMonitor:
+      enabled: false
+      insecureSkipVerify: true
+
+# Extra pod selector labels, merged into app.kubernetes.io/name and
+# app.kubernetes.io/instance. The component label matches config/manager so the
+# kustomize and Helm install paths render the same Deployment.
+selectorLabels:
+  app.kubernetes.io/component: controller-manager
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 128Mi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+terminationGracePeriodSeconds: 10
+
+kernel-module-management:
+  enabled: false
+  # The upstream KMM chart is fetched from its v2.7.0 source commit during
+  # Helm dependency preparation. It installs in this chart release namespace;
+  # set QAICClusterConfig.spec.kmm.namespace to the same namespace.
+  namePrefix: kmm-operator-
+  controller:
+    image: gcr.io/k8s-staging-kmm/kernel-module-management-operator@sha256:d01bf7e55bc69c98b99c0f2c6bd59cf2ded91c83d638ffbaaba3c81d0c940870
+    workerImage: ghcr.io/PLACEHOLDER/qaic-kmm-worker@sha256:c60f91c2946e97b8d5bee1edb9f82b03d14de73f8e07138c2d7761604b5c29c2
+    signerImage: gcr.io/k8s-staging-kmm/kernel-module-management-signimage@sha256:62aa54725ee70c3407f4eef54b9a0b55e8dbd423d728c521460efe2fca8508a9
+    buildImage: gcr.io/kaniko-project/executor@sha256:4e7a52dd1f14872430652bb3b027405b8dfd17c4538751c620ac005741ef9698
+    managerConfig: kmm-operator-manager-config
+  webhookServer:
+    image: gcr.io/k8s-staging-kmm/kernel-module-management-webhook-server@sha256:0b45af84b0b316f71cd2ddfce772b85516899962fa5fb68d565ee4396d0b5a98
+
+node-feature-discovery:
+  enabled: false
+  # Resource names and namespace are pinned to the ones the stack refers to
+  # everywhere else (nfd-worker, nfd-master-conf, the node-feature-discovery
+  # namespace). Without these the subchart derives release-prefixed names
+  # (<release>-node-feature-discovery-worker) that vary per release name, which
+  # the demo scripts, runbooks, and troubleshooting docs would all have to
+  # guess at.
+  fullnameOverride: nfd
+  namespaceOverride: node-feature-discovery
+  # The following values configure NFD for QAIC hardware discovery.
+  # They are required for nodeSelection.mode: Auto to work correctly, and are
+  # the entire difference from upstream defaults: whatever is not set here keeps
+  # its upstream value. Bring-your-own-NFD deployments need the same three
+  # settings (see README.md, Option 1).
+  master:
+    config:
+      # QAIC discovery labels live in the qaic.qualcomm.com namespace. NFD v0.19
+      # allows non-kubernetes.io label namespaces by default, so this is a no-op
+      # there; it is set explicitly so the labels keep working on deployments
+      # that tighten denyLabelNs and on older NFD versions that require an
+      # allowlist. Note this is master.config.extraLabelNs (which lands in
+      # nfd-master.conf), not the top-level master.extraLabelNs (which becomes
+      # the -extra-label-ns flag); they are separate knobs.
+      extraLabelNs: ["qaic.qualcomm.com"]
+  worker:
+    config:
+      sources:
+        pci:
+          # Upstream default is ["03", "0b40", "12"]. Class ff00 covers cards
+          # still in SBL pre-boot; class 12 covers booted cards.
+          deviceClassWhitelist:
+            - "03"
+            - "0b40"
+            - "12"
+            - "ff00"
+        kernel:
+          # Upstream defaults carried forward; QAIC additions expose whether
+          # the node kernel ships the in-tree qaic driver (DRM_ACCEL_QAIC),
+          # MHI bus (MHI_BUS), and Qualcomm IPC router (QRTR).
+          configOpts:
+            - NO_HZ
+            - NO_HZ_IDLE
+            - NO_HZ_FULL
+            - PREEMPT
+            - DRM_ACCEL_QAIC
+            - MHI_BUS
+            - QRTR

@@ -1,0 +1,19 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+apiVersion: v2
+name: qaic-operator
+description: A Helm chart for the QAIC Operator
+type: application
+version: 0.2.1
+appVersion: "0.2.1"
+
+dependencies:
+  - name: node-feature-discovery
+    version: "0.19.0"
+    repository: "https://kubernetes-sigs.github.io/node-feature-discovery/charts"
+    condition: node-feature-discovery.enabled
+  - name: kmm
+    alias: kernel-module-management
+    version: "0.1.0"
+    repository: "file://../.upstream/kmm"
+    condition: kernel-module-management.enabled

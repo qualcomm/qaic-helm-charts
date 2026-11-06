@@ -1,0 +1,7 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+# Packaged charts and pulled subchart dependencies (Chart.lock stays committed)
+*.tgz
+dist/
+charts/*/charts/
+charts/.upstream/

@@ -1,0 +1,15 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+# DRA lifecycle settings are separate from the operator runtime configuration
+# so a chart upgrade can advance the managed DRA driver independently.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "qaic-operator.fullname" . }}-dra-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+data:
+  repository: {{ .Values.draRepository | quote }}
+  image: {{ include "qaic-operator.draImage" . | quote }}
+  tag: {{ default .Chart.AppVersion .Values.draTag | quote }}

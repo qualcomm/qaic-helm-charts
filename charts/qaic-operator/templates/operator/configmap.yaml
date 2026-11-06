@@ -1,0 +1,34 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: LICENSE-TBD
+# Operator runtime configuration. The operator reads this ConfigMap once at
+# startup. A pod restart is required for changes to take effect.
+#
+# The operator locates this ConfigMap using two environment variables set on
+# the manager container by the Deployment template:
+#   OPERATOR_CONFIG_NAME      - the name of this ConfigMap
+#   OPERATOR_NAMESPACE        - the namespace of this ConfigMap (downward API)
+#
+# Keys and defaults:
+#   leaderElect               bool    true     Enable leader election.
+#   healthProbeBindAddress    string  :8081    Health probe endpoint address.
+#   metricsBindAddress        string  0        Metrics endpoint address. Use :8443 to serve, 0 to disable.
+#   metricsSecure             bool    false    Enable HTTPS for the metrics endpoint.
+#   bootstrapDefaultCRs       bool    false    Create default QAICClusterConfig and QAICDriver at startup.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "qaic-operator.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+data:
+  leaderElect: {{ .Values.controller.leaderElect | quote }}
+  healthProbeBindAddress: {{ .Values.controller.healthProbeBindAddress | quote }}
+  {{- if .Values.monitoring.operator.enabled }}
+  metricsBindAddress: {{ printf ":%v" .Values.monitoring.operator.port | quote }}
+  metricsSecure: {{ .Values.monitoring.operator.secure | quote }}
+  {{- else }}
+  metricsBindAddress: "0"
+  metricsSecure: "false"
+  {{- end }}
+  bootstrapDefaultCRs: {{ .Values.controller.bootstrapDefaultCRs | quote }}
