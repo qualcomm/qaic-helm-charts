@@ -1,19 +1,10 @@
-**After repository creation:**
-- [ ] Update this `README.md`. Update the Project Name, description, and all sections. Remove this checklist.
-- [ ] **Specify your license.** This template does NOT ship with a default license. Identify your project's approved license per your organization's license approval guidelines. 
-- [ ] **Create `LICENSE.txt`.** Replace the placeholder text in `LICENSE.txt` with the full text of your project's approved license.
-- [ ] **Update the License section** below to name your approved license and link to it.
-- [ ] Search this repo for "REPLACE-ME" and update all instances accordingly
-- [ ] Update `CONTRIBUTING.md` as needed
-- [ ] Review the workflows in `.github/workflows`, updating as needed. See https://docs.github.com/en/actions for information on what these files do and how they work.
-- [ ] Review and update the suggested Issue and PR templates as needed in `.github/ISSUE_TEMPLATE` and `.github/PULL_REQUEST_TEMPLATE`
-- [ ] Remove this checklist
+# qaic-helm-charts
 
-# Project Name
+Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
 
-*\<update with your project name and a short description\>*
-
-Project that does ... implemented in ... runs on Qualcomm® *\<processor\>*
+| Chart | Description |
+|---|---|
+| [`qaic-operator`](charts/qaic-operator/README.md) | The QAIC operator: kernel module loading through KMM, optional NFD hardware discovery, and the DRA driver |
 
 ## Branches
 
@@ -21,30 +12,60 @@ Project that does ... implemented in ... runs on Qualcomm® *\<processor\>*
 
 ## Requirements
 
-List requirements to run the project, how to install them, instructions to use docker container, etc...
+- A Kubernetes cluster with nodes carrying Qualcomm Cloud AI accelerators
+- Helm with OCI registry support (Helm 3.8 or later)
+- cert-manager, if you enable the bundled Kernel Module Management (KMM) subchart
 
 ## Installation Instructions
 
-How to install the software itself.
+Charts are published as OCI artifacts to `ghcr.io`. No `helm repo add` is
+needed:
+
+```sh
+helm install qaic-operator \
+  oci://ghcr.io/PLACEHOLDER/charts/qaic-operator \
+  --version 0.2.1 \
+  --namespace qaic-operator-system --create-namespace
+```
 
 ## Usage
 
-Describe how to use the project.
+List the chart values and CRDs:
+
+```sh
+helm show values oci://ghcr.io/PLACEHOLDER/charts/qaic-operator --version 0.2.1
+helm show crds oci://ghcr.io/PLACEHOLDER/charts/qaic-operator --version 0.2.1
+```
+
+See each chart's README for its options.
+
+### Versioning
+
+A chart's `version` and `appVersion` match the release of the component it
+deploys: `qaic-operator` 0.2.1 deploys operator 0.2.1.
 
 ## Development
 
-How to develop new features/fixes for the software. Maybe different than "usage". Also provide details on how to contribute via a [CONTRIBUTING.md file](CONTRIBUTING.md).
+```
+charts/<chart>/   one directory per chart
+hack/             helper scripts used by the Makefile
+Makefile          dependencies, lint, package, push
+```
+
+```sh
+make lint                            # fetch dependencies, lint, and render
+make package                         # write dist/<chart>-<version>.tgz
+helm registry login ghcr.io
+make push                            # push to oci://ghcr.io/PLACEHOLDER/charts
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and for
+how chart content is kept in sync with the component sources.
 
 ## Getting in Contact
 
-How to contact maintainers. E.g. GitHub Issues, GitHub Discussions could be indicated for many cases. However a mail list or list of Maintainer e-mails could be shared for other types of discussions. E.g.
-
 * [Report an Issue on GitHub](../../issues)
-* [Open a Discussion on GitHub](../../discussions)
-* [E-mail us](mailto:REPLACE-ME@qti.qualcomm.com) for general questions
 
 ## License
 
-*\<update with your project name and license\>*
-
-*\<REPLACE-ME\>* is licensed under the [REPLACE-ME with license name](https://spdx.org/licenses/REPLACE-ME-with-correct-URL-to-SPDX-license). See [LICENSE.txt](LICENSE.txt) for the full license text.
+The license for qaic-helm-charts is pending approval (LICENSE-TBD). See [LICENSE.txt](LICENSE.txt).
