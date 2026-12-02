@@ -16,9 +16,7 @@ nameOverride: ""
 fullnameOverride: ""
 
 # Registry and namespace containing the operator-managed DRA driver image.
-# PLACEHOLDER: replace ghcr.io/PLACEHOLDER (here, in kernel-module-management
-# workerImage, and in templates/_helpers.tpl) with the public ghcr.io namespace.
-draRepository: "ghcr.io/PLACEHOLDER"
+draRepository: "ghcr.io/qualcomm"
 # DRA driver image name. An empty value selects the release or development image
 # name based on the chart appVersion.
 draImage: ""
@@ -69,7 +67,7 @@ kernel-module-management:
   namePrefix: kmm-operator-
   controller:
     image: gcr.io/k8s-staging-kmm/kernel-module-management-operator@sha256:d01bf7e55bc69c98b99c0f2c6bd59cf2ded91c83d638ffbaaba3c81d0c940870
-    workerImage: ghcr.io/PLACEHOLDER/qaic-kmm-worker@sha256:c60f91c2946e97b8d5bee1edb9f82b03d14de73f8e07138c2d7761604b5c29c2
+    workerImage: gcr.io/k8s-staging-kmm/kernel-module-management-worker@sha256:5237c1d570525c0f5de0ca2dcb0f4dda7dfd838b71a02830e821992255af5678
     signerImage: gcr.io/k8s-staging-kmm/kernel-module-management-signimage@sha256:62aa54725ee70c3407f4eef54b9a0b55e8dbd423d728c521460efe2fca8508a9
     buildImage: gcr.io/kaniko-project/executor@sha256:4e7a52dd1f14872430652bb3b027405b8dfd17c4538751c620ac005741ef9698
     managerConfig: kmm-operator-manager-config

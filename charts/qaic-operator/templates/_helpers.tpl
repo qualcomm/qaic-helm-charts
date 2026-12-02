@@ -39,9 +39,9 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if .Values.image.repository -}}
 {{- .Values.image.repository -}}
 {{- else if or (eq .Chart.AppVersion "latest") (hasPrefix "pr-" .Chart.AppVersion) (hasPrefix "sha-" .Chart.AppVersion) -}}
-ghcr.io/PLACEHOLDER/qaic-operator-dev
+ghcr.io/qualcomm/qaic-operator-dev
 {{- else -}}
-ghcr.io/PLACEHOLDER/qaic-operator
+ghcr.io/qualcomm/qaic-operator
 {{- end -}}
 {{- end -}}
 

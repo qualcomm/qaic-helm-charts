@@ -28,6 +28,10 @@ helm install qaic-operator \
   --namespace qaic-operator-system --create-namespace
 ```
 
+Then point the operator's host-setup agent at the public images, as described
+in [Use the public host-setup images](charts/qaic-operator/README.md#use-the-public-host-setup-images).
+Operator 0.2.1 cannot take these images from the chart.
+
 ## Usage
 
 List the chart values and CRDs:
