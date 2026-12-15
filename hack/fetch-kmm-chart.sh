@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
-# SPDX-License-Identifier: LICENSE-TBD
+# SPDX-License-Identifier: BSD-3-Clause-Clear
 # Materialize the upstream KMM chart without vendoring it in this repository.
 set -euo pipefail
 

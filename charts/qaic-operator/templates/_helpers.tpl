@@ -1,6 +1,6 @@
 {{/*
 Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
-SPDX-License-Identifier: LICENSE-TBD
+SPDX-License-Identifier: BSD-3-Clause-Clear
 */}}
 {{- define "qaic-operator.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}

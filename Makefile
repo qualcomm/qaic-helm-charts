@@ -1,14 +1,11 @@
 # Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
-# SPDX-License-Identifier: LICENSE-TBD
+# SPDX-License-Identifier: BSD-3-Clause-Clear
 # qaic-helm-charts Makefile. Run `make help` for the target list.
 
 CHART ?= qaic-operator
 CHART_DIR := charts/$(CHART)
 DIST_DIR ?= dist
-OCI_REGISTRY ?= ghcr.io/PLACEHOLDER/charts
 NFD_HELM_REPOSITORY ?= https://kubernetes-sigs.github.io/node-feature-discovery/charts
-
-CHART_VERSION = $(shell awk '$$1 == "version:" { print $$2; exit }' $(CHART_DIR)/Chart.yaml)
 
 SHELL = /usr/bin/env bash -o pipefail
 .SHELLFLAGS = -ec
@@ -38,10 +35,6 @@ package: dependencies ## Package the chart into DIST_DIR at its Chart.yaml versi
 	mkdir -p $(DIST_DIR)
 	helm package $(CHART_DIR) --destination $(DIST_DIR)
 
-.PHONY: push
-push: package ## Push the packaged chart to OCI_REGISTRY (requires a prior `helm registry login`).
-	helm push $(DIST_DIR)/$(CHART)-$(CHART_VERSION).tgz oci://$(OCI_REGISTRY)
-
 .PHONY: clean
 clean: ## Remove packaged charts and fetched dependencies.
-	rm -rf $(DIST_DIR) charts/.upstream charts/*/charts
+	rm -rf $(DIST_DIR) .cr-release-packages .cr-index charts/.upstream charts/*/charts

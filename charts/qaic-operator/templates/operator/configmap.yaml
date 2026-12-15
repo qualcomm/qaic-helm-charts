@@ -1,5 +1,5 @@
 # Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
-# SPDX-License-Identifier: LICENSE-TBD
+# SPDX-License-Identifier: BSD-3-Clause-Clear
 # Operator runtime configuration. The operator reads this ConfigMap once at
 # startup. A pod restart is required for changes to take effect.
 #

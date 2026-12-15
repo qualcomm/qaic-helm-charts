@@ -1,3 +1,8 @@
+<!--
+Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+SPDX-License-Identifier: BSD-3-Clause-Clear
+-->
+
 # qaic-helm-charts
 
 Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
@@ -13,17 +18,19 @@ Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
 ## Requirements
 
 - A Kubernetes cluster with nodes carrying Qualcomm Cloud AI accelerators
-- Helm with OCI registry support (Helm 3.8 or later)
+- Helm 3 or later
 - cert-manager, if you enable the bundled Kernel Module Management (KMM) subchart
 
 ## Installation Instructions
 
-Charts are published as OCI artifacts to `ghcr.io`. No `helm repo add` is
-needed:
+Charts are published to a Helm repository hosted on GitHub Pages. Add the
+repository, then install the chart:
 
 ```sh
+helm repo add qaic https://qualcomm.github.io/qaic-helm-charts
+helm repo update
 helm install qaic-operator \
-  oci://ghcr.io/PLACEHOLDER/charts/qaic-operator \
+  qaic/qaic-operator \
   --version 0.2.1 \
   --namespace qaic-operator-system --create-namespace
 ```
@@ -37,8 +44,8 @@ Operator 0.2.1 cannot take these images from the chart.
 List the chart values and CRDs:
 
 ```sh
-helm show values oci://ghcr.io/PLACEHOLDER/charts/qaic-operator --version 0.2.1
-helm show crds oci://ghcr.io/PLACEHOLDER/charts/qaic-operator --version 0.2.1
+helm show values qaic/qaic-operator --version 0.2.1
+helm show crds qaic/qaic-operator --version 0.2.1
 ```
 
 See each chart's README for its options.
@@ -53,15 +60,18 @@ deploys: `qaic-operator` 0.2.1 deploys operator 0.2.1.
 ```
 charts/<chart>/   one directory per chart
 hack/             helper scripts used by the Makefile
-Makefile          dependencies, lint, package, push
+Makefile          dependencies, lint, package
 ```
 
 ```sh
 make lint                            # fetch dependencies, lint, and render
 make package                         # write dist/<chart>-<version>.tgz
-helm registry login ghcr.io
-make push                            # push to oci://ghcr.io/PLACEHOLDER/charts
 ```
+
+To release a chart, bump `version` in its `Chart.yaml` and merge the change to
+`main`. The release workflow publishes each new chart version as a GitHub
+Release and adds it to the Helm repository index on the `gh-pages` branch.
+Chart changes merged without a version bump are not published.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and for
 how chart content is kept in sync with the component sources.
@@ -72,4 +82,4 @@ how chart content is kept in sync with the component sources.
 
 ## License
 
-The license for qaic-helm-charts is pending approval (LICENSE-TBD). See [LICENSE.txt](LICENSE.txt).
+qaic-helm-charts is licensed under the [BSD-3-Clause-Clear License](https://spdx.org/licenses/BSD-3-Clause-Clear.html). See [LICENSE.txt](LICENSE.txt) for the full license text.

@@ -7,6 +7,11 @@ assignees: ''
 
 ---
 
+<!--
+Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+SPDX-License-Identifier: BSD-3-Clause-Clear
+-->
+
 **Describe the bug**
 A clear and concise description of what the bug is.
 

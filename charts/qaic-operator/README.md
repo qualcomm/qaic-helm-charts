@@ -1,16 +1,23 @@
+<!--
+Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+SPDX-License-Identifier: BSD-3-Clause-Clear
+-->
+
 # qaic-operator Helm chart
 
 The qaic-operator helm chart deploys the QAIC operator, which manages `QAICDriver`
 resources to load the QAIC kernel modules on nodes carrying Qualcomm AI accelerators.
 
-## Install from GitHub Container Registry
+## Install from the Helm repository
 
-The release chart is published as an OCI artifact in `ghcr.io`. Install the
-chart with the release version you want:
+The release chart is published to a Helm repository hosted on GitHub Pages.
+Add the repository, then install the chart with the release version you want:
 
 ```sh
+helm repo add qaic https://qualcomm.github.io/qaic-helm-charts
+helm repo update
 helm install qaic-operator \
-  oci://ghcr.io/PLACEHOLDER/charts/qaic-operator \
+  qaic/qaic-operator \
   --version <chart-version> \
   --namespace qaic-operator-system --create-namespace
 ```
@@ -67,14 +74,18 @@ installation:
 
 ```sh
 helm install qaic-operator \
-  oci://ghcr.io/PLACEHOLDER/charts/qaic-operator \
+  qaic/qaic-operator \
   --version <chart-version> \
   --namespace qaic-operator-system --create-namespace \
   --set kernel-module-management.enabled=true
 ```
 
 The bundled KMM uses the upstream KMM v2.7.0 images, pinned by digest, and
-isolates managed firmware under `/var/lib/firmware`.
+isolates managed firmware under `/var/lib/firmware`. It is installed in the
+Helm release namespace, so set
+`QAICClusterConfig.spec.kmm.namespace: qaic-operator-system` for the command
+above. Leave it disabled when KMM is already installed, and set that field to
+the external KMM namespace instead.
 
 > [!WARNING]
 > The upstream v2.7.0 worker runs as a non-root user, and KMM v2.7.0 does not
@@ -87,17 +98,14 @@ isolates managed firmware under `/var/lib/firmware`.
 > ```dockerfile
 > FROM gcr.io/k8s-staging-kmm/kernel-module-management-worker@sha256:5237c1d570525c0f5de0ca2dcb0f4dda7dfd838b71a02830e821992255af5678
 > USER 0:0
-> ``` It is installed in the Helm release namespace, so
-set `QAICClusterConfig.spec.kmm.namespace: qaic-operator-system` for the
-command above. Leave it disabled when KMM is already installed, and set that
-field to the external KMM namespace instead.
+> ```
 
 To let the operator discover QAIC hardware with `enrollment.mode: Auto`, enable
 the bundled, QAIC-configured NFD subchart during installation:
 
 ```sh
 helm install qaic-operator \
-  oci://ghcr.io/PLACEHOLDER/charts/qaic-operator \
+  qaic/qaic-operator \
   --version <chart-version> \
   --namespace qaic-operator-system --create-namespace \
   --set node-feature-discovery.enabled=true
@@ -198,7 +206,7 @@ hardware discovery. This is the recommended path:
 
 ```sh
 helm install qaic-operator \
-  oci://ghcr.io/PLACEHOLDER/charts/qaic-operator \
+  qaic/qaic-operator \
   --version <chart-version> \
   --namespace qaic-operator-system --create-namespace \
   --set node-feature-discovery.enabled=true
