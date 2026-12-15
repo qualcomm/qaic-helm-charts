@@ -1,0 +1,17 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+{{- if (index .Values "kernel-module-management" "enabled") }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ index .Values "kernel-module-management" "controller" "managerConfig" }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+data:
+  controller_config.yaml: |
+    worker:
+      runAsUser: 0
+      seLinuxType: spc_t
+      firmwareHostPath: /var/lib/firmware
+{{- end }}

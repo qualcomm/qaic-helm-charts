@@ -1,0 +1,9 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+# Packaged charts and pulled subchart dependencies (Chart.lock stays committed)
+*.tgz
+dist/
+.cr-release-packages/
+.cr-index/
+charts/*/charts/
+charts/.upstream/

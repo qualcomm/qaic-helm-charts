@@ -1,0 +1,1047 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.21.0
+  name: qaicdrivers.qaic.qualcomm.com
+spec:
+  group: qaic.qualcomm.com
+  names:
+    kind: QAICDriver
+    listKind: QAICDriverList
+    plural: qaicdrivers
+    shortNames:
+    - qaic
+    singular: qaicdriver
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .spec.stack.driver.version
+      name: Version
+      type: string
+    - jsonPath: .status.exposureMode
+      name: Exposure
+      type: string
+    - jsonPath: .status.nodes.selected
+      name: Selected
+      type: integer
+    - jsonPath: .status.nodes.updated
+      name: Updated
+      type: integer
+    - jsonPath: .status.nodes.ready
+      name: Ready
+      type: integer
+    - jsonPath: .status.phase
+      name: Phase
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: |-
+              QAICDriverSpec describes one pool of nodes and its driver stack policy.
+              The stack block configures operator-managed KMM; external-stack pools use
+              the enrollment and operand policy fields directly.
+
+              Operand policy (hostSetup, exposure, monitoring, validation, operands,
+              rollout) lives on the QAICClusterConfig singleton. Each block is repeated here
+              as an optional pointer: setting it makes this pool own that block outright,
+              leaving it nil inherits the cluster default. The merge is per block, never per
+              field, so an override is always a complete, readable statement of intent.
+            properties:
+              enrollment:
+                default: {}
+                properties:
+                  mode:
+                    default: Selector
+                    description: EnrollmentMode decides how nodes come to match nodeSelector.
+                    enum:
+                    - Selector
+                    - Auto
+                    type: string
+                type: object
+              exposure:
+                description: |-
+                  Exposure overrides QAICClusterConfig.spec.exposure for this pool. Its
+                  draDriver sub-block is ignored: the DRA driver is cluster-wide.
+                properties:
+                  devicePlugin:
+                    default: {}
+                    properties:
+                      image:
+                        description: |-
+                          The repository is defaulted by the renderer so the ImageSpec shape remains
+                          uniform across every image-bearing block.
+                        properties:
+                          digest:
+                            pattern: ^$|^sha256:[a-f0-9]{64}$
+                            type: string
+                          repo:
+                            minLength: 1
+                            pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                            type: string
+                          tag:
+                            maxLength: 128
+                            pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                            type: string
+                        required:
+                        - repo
+                        type: object
+                      mode:
+                        default: Auto
+                        description: |-
+                          DevicePluginMode independently controls whether the device plugin runs,
+                          regardless of exposure.mode.
+                        enum:
+                        - Auto
+                        - Managed
+                        - Disabled
+                        type: string
+                      shares:
+                        default: 1
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    type: object
+                  draDriver:
+                    default: {}
+                    description: |-
+                      DRADriver is only read from QAICClusterConfig. A per-pool override of
+                      this block is ignored, because the DRA driver is a single cluster-wide
+                      DaemonSet rather than a per-pool operand.
+                    properties:
+                      deviceClasses:
+                        items:
+                          properties:
+                            extendedResourceName:
+                              maxLength: 253
+                              type: string
+                            model:
+                              maxLength: 64
+                              type: string
+                            name:
+                              maxLength: 253
+                              minLength: 1
+                              type: string
+                            sku:
+                              maxLength: 64
+                              type: string
+                            skus:
+                              items:
+                                maxLength: 64
+                                type: string
+                              maxItems: 16
+                              type: array
+                            type:
+                              enum:
+                              - soc
+                              - card
+                              type: string
+                          required:
+                          - name
+                          - type
+                          type: object
+                        maxItems: 16
+                        type: array
+                      deviceTaints:
+                        description: |-
+                          DeviceTaints marks published devices. Taints on a SoC propagate to its card;
+                          the same device may appear more than once with different keys. For example:
+
+                            deviceTaints:
+                            - device: accel1
+                              key: qaic.qualcomm.com/maintenance
+                              effect: NoSchedule
+                            - device: card0
+                              key: qaic.qualcomm.com/maintenance
+                              value: degraded
+                              effect: NoExecute
+
+                          Claims avoid tainted devices without a matching toleration.
+                        items:
+                          description: DeviceTaint marks one published DRA device
+                            (for example accel1 or card0) with a taint.
+                          properties:
+                            device:
+                              description: Device is the published device name, for
+                                example accel1 or card0.
+                              maxLength: 63
+                              minLength: 1
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?$
+                              type: string
+                            effect:
+                              enum:
+                              - NoSchedule
+                              - NoExecute
+                              type: string
+                            key:
+                              description: Key is a qualified taint key, for example
+                                qaic.qualcomm.com/maintenance.
+                              maxLength: 316
+                              minLength: 1
+                              pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$
+                              type: string
+                            value:
+                              maxLength: 63
+                              pattern: ^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$
+                              type: string
+                          required:
+                          - device
+                          - effect
+                          - key
+                          type: object
+                        maxItems: 64
+                        type: array
+                        x-kubernetes-list-type: atomic
+                      healthTaintEffect:
+                        default: NoSchedule
+                        description: |-
+                          HealthTaintEffect controls the effect of automatically generated health taints.
+                          NoExecute requires the cluster DRA device-taint eviction feature to evict running pods.
+                        enum:
+                        - NoSchedule
+                        - NoExecute
+                        type: string
+                      image:
+                        description: |-
+                          ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                          An empty value is equivalent to unset; the controller supplies site defaults.
+                        properties:
+                          digest:
+                            pattern: ^$|^sha256:[a-f0-9]{64}$
+                            type: string
+                          repo:
+                            minLength: 1
+                            pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                            type: string
+                          tag:
+                            maxLength: 128
+                            pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                            type: string
+                        required:
+                        - repo
+                        type: object
+                      mode:
+                        default: Auto
+                        description: |-
+                          DRADriverMode controls the cluster-wide DRA driver DaemonSet. Auto keys off
+                          whether any pool asks for DRA exposure.
+                        enum:
+                        - Auto
+                        - Managed
+                        - External
+                        - Disabled
+                        type: string
+                      nodeSelector:
+                        additionalProperties:
+                          type: string
+                        default:
+                          qaic.qualcomm.com/device.present: "true"
+                        description: |-
+                          NodeSelector restricts the DRA driver to nodes with QAIC hardware. It
+                          defaults to the NFD discovery label from manifests/nfd, matching
+                          charts/qaic-dra-driver. Set it to an empty map to run everywhere.
+                        type: object
+                      rediscoverInterval:
+                        default: 30s
+                        description: |-
+                          RediscoverInterval controls how often the DRA driver reruns device
+                          discovery. Set it to 0s to disable periodic rediscovery.
+                        pattern: ^([0-9]+(\.[0-9]+)?(ns|us|ms|s|m|h))+$
+                        type: string
+                      simDevices:
+                        default: 0
+                        description: |-
+                          SimDevices publishes this many simulated devices instead of discovering
+                          hardware. It exists for CI and for kind clusters with no accelerators;
+                          leave it at 0 on real hardware.
+                        format: int32
+                        maximum: 128
+                        minimum: 0
+                        type: integer
+                      verbosity:
+                        default: 3
+                        format: int32
+                        maximum: 10
+                        minimum: 0
+                        type: integer
+                    type: object
+                  mode:
+                    default: DevicePlugin
+                    enum:
+                    - DevicePlugin
+                    - DRA
+                    - None
+                    type: string
+                type: object
+              fallback:
+                default: false
+                description: |-
+                  Fallback marks this pool as lowest precedence when several pools select
+                  the same node. Conflicts are reported, never resolved by mutation:
+                  mutual exclusion would need a validating webhook, which this project
+                  deliberately does not run.
+                type: boolean
+              hostSetup:
+                description: HostSetup overrides QAICClusterConfig.spec.hostSetup
+                  for this pool.
+                properties:
+                  acs:
+                    default: {}
+                    description: |-
+                      ACS configures PCIe Access Control Services disablement policy.
+                      ACS must be disabled on the upstream ports of QAIC devices to enable
+                      peer-to-peer DMA between devices on the same card.
+                    properties:
+                      enabled:
+                        default: true
+                        description: |-
+                          Enabled controls whether the host-setup init container runs the ACS
+                          disablement step. When false the step is skipped entirely and ACS
+                          state is left as-is on the host. Defaults to true.
+                        type: boolean
+                    type: object
+                  cdiImage:
+                    description: |-
+                      CDIImage is the CDI generator init container that writes the CDI spec
+                      before host setup runs. Defaults to qaic-cdi-generator.
+                    properties:
+                      digest:
+                        pattern: ^$|^sha256:[a-f0-9]{64}$
+                        type: string
+                      repo:
+                        minLength: 1
+                        pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                        type: string
+                      tag:
+                        maxLength: 128
+                        pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                        type: string
+                    required:
+                    - repo
+                    type: object
+                  enabled:
+                    default: true
+                    type: boolean
+                  image:
+                    description: |-
+                      ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                      An empty value is equivalent to unset; the controller supplies site defaults.
+                    properties:
+                      digest:
+                        pattern: ^$|^sha256:[a-f0-9]{64}$
+                        type: string
+                      repo:
+                        minLength: 1
+                        pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                        type: string
+                      tag:
+                        maxLength: 128
+                        pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                        type: string
+                    required:
+                    - repo
+                    type: object
+                  nfdLabeler:
+                    default: {}
+                    description: NFDLabeler configures the nfd-labeler sidecar container.
+                    properties:
+                      interval:
+                        default: 60s
+                        description: |-
+                          Interval is the period between label refresh runs.
+                          The value must be a valid Go duration string, e.g. "60s" or "5m".
+                          Defaults to "60s".
+                        pattern: ^([0-9]+(\.?[0-9]+)?(ns|us|ms|s|m|h))+$
+                        type: string
+                    type: object
+                type: object
+              monitoring:
+                description: Monitoring overrides QAICClusterConfig.spec.monitoring
+                  for this pool.
+                properties:
+                  qmonitor:
+                    default: {}
+                    description: QMonitor configures the QMonitor component used by
+                      telemetry.
+                    properties:
+                      external:
+                        default: {}
+                        properties:
+                          address:
+                            maxLength: 253
+                            type: string
+                        type: object
+                      image:
+                        description: |-
+                          ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                          An empty value is equivalent to unset; the controller supplies site defaults.
+                        properties:
+                          digest:
+                            pattern: ^$|^sha256:[a-f0-9]{64}$
+                            type: string
+                          repo:
+                            minLength: 1
+                            pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                            type: string
+                          tag:
+                            maxLength: 128
+                            pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                            type: string
+                        required:
+                        - repo
+                        type: object
+                      mode:
+                        default: Disabled
+                        enum:
+                        - Managed
+                        - External
+                        - Disabled
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: qmonitor.external.address is required when mode=External
+                      rule: '!has(self.mode) || self.mode != ''External'' || (has(self.external)
+                        && has(self.external.address) && size(self.external.address)
+                        > 0)'
+                    - message: qmonitor.external.address is only valid when mode=External
+                      rule: (has(self.mode) && self.mode == 'External') || !has(self.external)
+                        || !has(self.external.address) || size(self.external.address)
+                        == 0
+                  serviceMonitor:
+                    default: Disabled
+                    enum:
+                    - External
+                    - Managed
+                    - Disabled
+                    type: string
+                  serviceMonitorLabels:
+                    additionalProperties:
+                      type: string
+                    description: |-
+                      ServiceMonitorLabels are added to the operator-managed ServiceMonitor so
+                      a Prometheus serviceMonitorSelector (for example release: <name>) can
+                      select it. Operator-owned label keys cannot be overridden.
+                    maxProperties: 32
+                    type: object
+                  telemetry:
+                    default: {}
+                    description: Telemetry configures the AICM telemetry exporter.
+                    properties:
+                      credentialsSecretName:
+                        description: |-
+                          CredentialsSecretName names a Secret in the operand namespace holding the
+                          AICM Basic-auth credentials under the "username" and "password" keys (the
+                          kubernetes.io/basic-auth layout; the Secret type itself is not checked).
+                          The operator derives the bcrypt users file AICM requires at pod start, and
+                          a ServiceMonitor reads the same keys for Prometheus Basic auth.
+                        maxLength: 253
+                        type: string
+                      enabled:
+                        default: false
+                        type: boolean
+                      image:
+                        description: |-
+                          ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                          An empty value is equivalent to unset; the controller supplies site defaults.
+                        properties:
+                          digest:
+                            pattern: ^$|^sha256:[a-f0-9]{64}$
+                            type: string
+                          repo:
+                            minLength: 1
+                            pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                            type: string
+                          tag:
+                            maxLength: 128
+                            pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                            type: string
+                        required:
+                        - repo
+                        type: object
+                      interval:
+                        default: 30s
+                        pattern: ^([0-9]+(\.[0-9]+)?(ns|us|ms|s|m|h))+$
+                        type: string
+                      path:
+                        default: /aicm/v1/health_data/prometheus_health_metrics
+                        pattern: ^/[A-Za-z0-9][A-Za-z0-9._/-]*$
+                        type: string
+                      port:
+                        default: 9000
+                        format: int32
+                        maximum: 65535
+                        minimum: 1
+                        type: integer
+                    type: object
+                type: object
+                x-kubernetes-validations:
+                - message: telemetry.enabled requires qmonitor.mode to be Managed
+                    or External
+                  rule: '!has(self.telemetry) || !has(self.telemetry.enabled) || !self.telemetry.enabled
+                    || (has(self.qmonitor) && has(self.qmonitor.mode) && self.qmonitor.mode
+                    != ''Disabled'')'
+                - message: telemetry.credentialsSecretName is required when telemetry.enabled=true
+                  rule: '!has(self.telemetry) || !has(self.telemetry.enabled) || !self.telemetry.enabled
+                    || (has(self.telemetry.credentialsSecretName) && size(self.telemetry.credentialsSecretName)
+                    > 0)'
+              nodeSelector:
+                additionalProperties:
+                  type: string
+                default:
+                  qaic.qualcomm.com/kmm-managed: "true"
+                type: object
+              operandNamespace:
+                default: qaic-operator-system
+                maxLength: 63
+                type: string
+                x-kubernetes-validations:
+                - message: operandNamespace is immutable
+                  rule: self == oldSelf
+              operands:
+                description: Operands overrides QAICClusterConfig.spec.operands for
+                  this pool.
+                properties:
+                  priorityClassName:
+                    maxLength: 253
+                    type: string
+                  tolerations:
+                    items:
+                      description: |-
+                        The pod this Toleration is attached to tolerates any taint that matches
+                        the triple <key,value,effect> using the matching operator <operator>.
+                      properties:
+                        effect:
+                          description: |-
+                            Effect indicates the taint effect to match. Empty means match all taint effects.
+                            When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
+                          type: string
+                        key:
+                          description: |-
+                            Key is the taint key that the toleration applies to. Empty means match all taint keys.
+                            If the key is empty, operator must be Exists; this combination means to match all values and all keys.
+                          type: string
+                        operator:
+                          description: |-
+                            Operator represents a key's relationship to the value.
+                            Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
+                            Exists is equivalent to wildcard for value, so that a pod can
+                            tolerate all taints of a particular category.
+                            Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
+                          type: string
+                        tolerationSeconds:
+                          description: |-
+                            TolerationSeconds represents the period of time the toleration (which must be
+                            of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
+                            it is not set, which means tolerate the taint forever (do not evict). Zero and
+                            negative values will be treated as 0 (evict immediately) by the system.
+                          format: int64
+                          type: integer
+                        value:
+                          description: |-
+                            Value is the taint value the toleration matches to.
+                            If the operator is Exists, the value should be empty, otherwise just a regular string.
+                          type: string
+                      type: object
+                    maxItems: 32
+                    type: array
+                type: object
+              rollout:
+                description: |-
+                  Rollout overrides QAICClusterConfig.spec.rollout for this pool. Pools
+                  usually do override this: approvedVersion is inherently per pool, since it
+                  is compared against the pool's own stack.driver.version.
+                properties:
+                  approvedVersion:
+                    description: |-
+                      ApprovedVersion gates Manual rollouts. It is validated against the pool's
+                      stack.driver.version by the QAICDriver reconciler rather than by CEL,
+                      because in a cluster-default rollout block there is no single pool
+                      version to compare against.
+                    maxLength: 63
+                    pattern: ^$|^[A-Za-z0-9._-]+$
+                    type: string
+                  drain:
+                    default: {}
+                    properties:
+                      deleteEmptyDirData:
+                        default: false
+                        type: boolean
+                      podSelector:
+                        additionalProperties:
+                          type: string
+                        type: object
+                      policy:
+                        default: None
+                        enum:
+                        - None
+                        - Evict
+                        - Force
+                        type: string
+                      timeoutSeconds:
+                        default: 300
+                        format: int32
+                        minimum: 1
+                        type: integer
+                    type: object
+                  maxUnavailable:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    default: 10%
+                    pattern: ^(100|[0-9]{1,2})%$|^[0-9]+$
+                    x-kubernetes-int-or-string: true
+                  paused:
+                    default: false
+                    type: boolean
+                  rebootRequired:
+                    default: false
+                    description: |-
+                      RebootRequired is reserved. The operator does not reboot nodes; it is
+                      surfaced as a condition so an external agent can act on it.
+                    type: boolean
+                  strategy:
+                    default: Manual
+                    enum:
+                    - Manual
+                    - RollingUpdate
+                    type: string
+                type: object
+              stack:
+                description: |-
+                  The stack block configures operator-managed KMM. Its driver.version, kmodImage,
+                  and source fields are required because managed KMM has no sane defaults.
+                properties:
+                  driver:
+                    properties:
+                      build:
+                        default: {}
+                        properties:
+                          builder:
+                            default: ubuntu-22.04
+                            description: |-
+                              Builder selects the distribution-specific compiler and headers profile.
+                              ubuntu-22.04 uses gcc-12; ubuntu-24.04 uses gcc-13.
+                            enum:
+                            - ubuntu-22.04
+                            - ubuntu-24.04
+                            type: string
+                          enabled:
+                            default: true
+                            type: boolean
+                          maxConcurrent:
+                            description: |-
+                              MaxConcurrent is reserved. KMM owns build scheduling and exposes no
+                              concurrency control in v1beta1, so the operator cannot honour this yet; it
+                              is schema-validated and reported as unimplemented rather than ignored.
+                            format: int32
+                            maximum: 32
+                            minimum: 1
+                            type: integer
+                        type: object
+                      inTreePolicy:
+                        default: Replace
+                        description: InTreePolicy decides what happens to in-tree
+                          QAIC modules.
+                        enum:
+                        - Replace
+                        - Accept
+                        type: string
+                      kernels:
+                        default: {}
+                        properties:
+                          mode:
+                            default: Explicit
+                            description: KernelDiscoveryMode controls the source of
+                              kernel versions for KMM mappings.
+                            enum:
+                            - Auto
+                            - Explicit
+                            type: string
+                          versions:
+                            items:
+                              type: string
+                            maxItems: 64
+                            type: array
+                        type: object
+                      kmodImage:
+                        description: |-
+                          KmodImageSpec locates the built kernel-module image. Its tag is computed
+                          (<kernel>-<driver version>) and so must not be set here; only the repository,
+                          pull credentials, and registry TLS are configurable.
+                        properties:
+                          credentialRefresh:
+                            default: {}
+                            properties:
+                              provider:
+                                default: None
+                                description: CredentialRefreshProvider selects how
+                                  short-lived registry credentials are renewed.
+                                enum:
+                                - None
+                                - ECR
+                                type: string
+                              refreshBefore:
+                                default: 2h
+                                pattern: ^([0-9]+(\.[0-9]+)?(ns|us|ms|s|m|h))+$
+                                type: string
+                            type: object
+                          digest:
+                            pattern: ^$|^sha256:[a-f0-9]{64}$
+                            type: string
+                          pullSecretName:
+                            maxLength: 253
+                            type: string
+                          registryTLS:
+                            default: {}
+                            description: RegistryTLS contains the TLS options understood
+                              by KMM.
+                            properties:
+                              insecure:
+                                default: false
+                                type: boolean
+                              insecureSkipTLSVerify:
+                                default: false
+                                type: boolean
+                            type: object
+                          repo:
+                            minLength: 1
+                            pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                            type: string
+                          tag:
+                            maxLength: 128
+                            pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                            type: string
+                        required:
+                        - repo
+                        type: object
+                        x-kubernetes-validations:
+                        - message: stack.driver.kmodImage.tag is computed as <kernel>-<version>
+                            and must not be set
+                          rule: '!has(self.tag) || size(self.tag) == 0'
+                        - message: stack.driver.kmodImage.digest is not supported;
+                            the tag is computed per kernel
+                          rule: '!has(self.digest) || size(self.digest) == 0'
+                      manage:
+                        default: true
+                        description: |-
+                          Manage=false renders no KMM Module: the pool uses an external driver
+                          and the operator only handles exposure and observation.
+                        type: boolean
+                      sign:
+                        default: {}
+                        description: |-
+                          SignSpec is reserved for KMM module signing (KMM ModuleSpec.Sign exists in
+                          v1beta1). It is deliberately empty: publishing the field now keeps the path
+                          stable, and the operator reports a non-empty value as unimplemented.
+                        properties:
+                          certSecret:
+                            maxLength: 253
+                            type: string
+                          keySecret:
+                            maxLength: 253
+                            type: string
+                        type: object
+                      source:
+                        properties:
+                          repo:
+                            default: ghcr.io/quic/cloud_ai_qaic_kmd_src
+                            type: string
+                          tag:
+                            description: |-
+                              Tag is passed to the build as the QAIC_VER argument, so it is required
+                              even though the repository has a default.
+                            maxLength: 128
+                            minLength: 1
+                            pattern: ^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                            type: string
+                        required:
+                        - tag
+                        type: object
+                      version:
+                        maxLength: 63
+                        minLength: 1
+                        pattern: ^[A-Za-z0-9._-]+$
+                        type: string
+                    required:
+                    - kmodImage
+                    - source
+                    - version
+                    type: object
+                required:
+                - driver
+                type: object
+              validation:
+                description: Validation overrides QAICClusterConfig.spec.validation
+                  for this pool.
+                properties:
+                  enabled:
+                    default: false
+                    type: boolean
+                  expected:
+                    default: {}
+                    description: ValidationExpectedSpec holds the values a validated
+                      node must report.
+                    properties:
+                      firmwareSHA256:
+                        description: |-
+                          FirmwareSHA256 is reserved: the validator DaemonSet does not yet compare
+                          firmware digests. It is schema-validated so clusters can record the
+                          expectation, and the operator reports it as unimplemented rather than
+                          pretending to check it.
+                        pattern: ^$|^[a-f0-9]{64}$
+                        type: string
+                    type: object
+                  image:
+                    description: |-
+                      ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                      An empty value is equivalent to unset; the controller supplies site defaults.
+                    properties:
+                      digest:
+                        pattern: ^$|^sha256:[a-f0-9]{64}$
+                        type: string
+                      repo:
+                        minLength: 1
+                        pattern: ^[a-z0-9]+([._-][a-z0-9]+)*(/[a-z0-9]+([._-][a-z0-9]+)*)*(:[0-9]+)?(/[a-zA-Z0-9._/-]+)?$
+                        type: string
+                      tag:
+                        maxLength: 128
+                        pattern: ^$|^[A-Za-z0-9_][A-Za-z0-9._-]*$
+                        type: string
+                    required:
+                    - repo
+                    type: object
+                type: object
+            type: object
+            x-kubernetes-validations:
+            - message: stack.driver.kernels.versions must not be empty when kernels.mode=Explicit
+              rule: '!has(self.stack) || !self.stack.driver.manage || self.stack.driver.kernels.mode
+                == ''Auto'' || size(self.stack.driver.kernels.versions) > 0'
+            - message: rollout.approvedVersion must equal stack.driver.version or
+                be empty
+              rule: '!has(self.stack) || !has(self.rollout) || self.rollout.strategy
+                != ''Manual'' || !has(self.rollout.approvedVersion) || size(self.rollout.approvedVersion)
+                == 0 || self.rollout.approvedVersion == self.stack.driver.version'
+          status:
+            properties:
+              conditions:
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+              conflicts:
+                items:
+                  properties:
+                    examples:
+                      items:
+                        type: string
+                      maxItems: 5
+                      type: array
+                    nodes:
+                      format: int32
+                      type: integer
+                    with:
+                      type: string
+                  required:
+                  - nodes
+                  - with
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - with
+                x-kubernetes-list-type: map
+              desiredRevision:
+                type: string
+              discoveredKernels:
+                items:
+                  type: string
+                type: array
+              exposureMode:
+                description: |-
+                  ExposureMode records the mode actually in force after the cluster default
+                  and any pool override are merged, so the effective value is visible
+                  without reading two objects.
+                enum:
+                - DevicePlugin
+                - DRA
+                - None
+                type: string
+              failures:
+                items:
+                  properties:
+                    examples:
+                      items:
+                        type: string
+                      maxItems: 5
+                      type: array
+                    message:
+                      type: string
+                    nodes:
+                      format: int32
+                      type: integer
+                    reason:
+                      type: string
+                  required:
+                  - message
+                  - nodes
+                  - reason
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - reason
+                x-kubernetes-list-type: map
+              moduleRef:
+                type: string
+              nodes:
+                properties:
+                  conflicted:
+                    format: int32
+                    type: integer
+                  degraded:
+                    format: int32
+                    type: integer
+                  discovered:
+                    format: int32
+                    type: integer
+                  ready:
+                    format: int32
+                    type: integer
+                  selected:
+                    description: No omitempty anywhere in this struct, so zeros render
+                      in printer columns.
+                    format: int32
+                    type: integer
+                  unavailable:
+                    format: int32
+                    type: integer
+                  updated:
+                    format: int32
+                    type: integer
+                required:
+                - conflicted
+                - degraded
+                - discovered
+                - ready
+                - selected
+                - unavailable
+                - updated
+                type: object
+              observedGeneration:
+                format: int64
+                type: integer
+              phase:
+                enum:
+                - Pending
+                - Progressing
+                - Ready
+                - UpgradeHeld
+                - Degraded
+                - Deleting
+                type: string
+              revisions:
+                items:
+                  properties:
+                    nodes:
+                      format: int32
+                      type: integer
+                    revision:
+                      type: string
+                  required:
+                  - nodes
+                  - revision
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - revision
+                x-kubernetes-list-type: map
+              rolledOutVersion:
+                type: string
+            type: object
+        type: object
+        x-kubernetes-validations:
+        - message: operandNamespace + '.' + metadata.name must be <= 39 characters
+            (KMM label-value budget)
+          rule: size(self.spec.operandNamespace) + 1 + size(self.metadata.name) <=
+            39
+    served: true
+    storage: true
+    subresources:
+      status: {}

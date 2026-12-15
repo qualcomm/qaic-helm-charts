@@ -1,0 +1,12 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+dependencies:
+- name: node-feature-discovery
+  repository: https://kubernetes-sigs.github.io/node-feature-discovery/charts
+  version: 0.19.0
+- name: kmm
+  repository: file://../.upstream/kmm
+  version: 0.1.0
+digest: sha256:877472e41f01a8340ac903c7e1a4a24492a4a75e9b2dc5800215dd554ab1a79e
+generated: "2026-09-20T10:35:16.115205129+03:00"

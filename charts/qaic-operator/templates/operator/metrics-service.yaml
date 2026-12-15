@@ -1,0 +1,19 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+{{- if .Values.monitoring.operator.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "qaic-operator.fullname" . }}-metrics
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "qaic-operator.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: metrics
+      port: {{ .Values.monitoring.operator.port }}
+      targetPort: metrics
+      protocol: TCP
+{{- end }}
