@@ -118,4 +118,5 @@ Then, in this repository:
 
 After changing either pin, run
 `./hack/fetch-kmm-chart.sh && helm dependency update charts/qaic-operator` and
-commit the new `Chart.lock`.
+commit the new `Chart.lock`. Update the versions and sources in
+`charts/qaic-operator/NOTICE` to match the new pins.
