@@ -1,2 +1,24 @@
 apiVersion: v1
-entries: {}
+entries:
+  qaic-operator:
+  - apiVersion: v2
+    appVersion: 0.2.1
+    created: "2026-12-16T14:15:43.346821727Z"
+    dependencies:
+    - condition: node-feature-discovery.enabled
+      name: node-feature-discovery
+      repository: https://kubernetes-sigs.github.io/node-feature-discovery/charts
+      version: 0.19.0
+    - alias: kernel-module-management
+      condition: kernel-module-management.enabled
+      name: kmm
+      repository: file://../.upstream/kmm
+      version: 0.1.0
+    description: A Helm chart for the QAIC Operator
+    digest: 3c3cc410c8dafc23badc2215516a2c96a0161280161df3a0588f3f5c0a394d38
+    name: qaic-operator
+    type: application
+    urls:
+    - https://github.com/qualcomm/qaic-helm-charts/releases/download/qaic-operator-0.2.1/qaic-operator-0.2.1.tgz
+    version: 0.2.1
+generated: "2026-12-16T14:15:43.346826854Z"
