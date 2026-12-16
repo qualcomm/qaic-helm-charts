@@ -83,3 +83,7 @@ how chart content is kept in sync with the component sources.
 ## License
 
 qaic-helm-charts is licensed under the [BSD-3-Clause-Clear License](https://spdx.org/licenses/BSD-3-Clause-Clear.html). See [LICENSE.txt](LICENSE.txt) for the full license text.
+
+Packaged `qaic-operator` charts also include the upstream KMM and NFD Helm
+charts, which are licensed under the Apache License, Version 2.0. See
+[charts/qaic-operator/NOTICE](charts/qaic-operator/NOTICE).
