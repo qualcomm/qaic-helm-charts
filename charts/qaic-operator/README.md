@@ -25,26 +25,10 @@ helm install qaic-operator \
 The chart version matches the operator release. The chart pulls the matching
 operator image from `ghcr.io/qualcomm` and sets the DRA driver, host-setup, and
 CDI generator images that the operator deploys to the same release under
-`ghcr.io/qualcomm`. KMM and NFD are optional dependencies and are disabled by
-default. cert-manager remains an external prerequisite for KMM's webhook.
-
-To install the QAIC-configured upstream KMM v2.8.0 dependency, enable it during
-installation:
-
-```sh
-helm install qaic-operator \
-  qaic/qaic-operator \
-  --version <chart-version> \
-  --namespace qaic-operator-system --create-namespace \
-  --set kernel-module-management.enabled=true
-```
-
-The bundled KMM uses the upstream KMM v2.8.0 images, pinned by digest, runs the
-upstream worker as root, and isolates managed firmware under
-`/var/lib/firmware`. It is installed in the Helm release namespace, so set
-`QAICClusterConfig.spec.kmm.namespace: qaic-operator-system` for the command
-above. Leave it disabled when KMM is already installed, and set that field to
-the external KMM namespace instead.
+`ghcr.io/qualcomm`. The optional subcharts are disabled by default, and the
+chart does not create any `QAICClusterConfig` or `QAICDriver` resources. To
+create them and run a first workload, follow the
+[quickstart](https://github.com/qualcomm/qaic-helm-charts#quickstart).
 
 To let the operator discover QAIC hardware with `enrollment.mode: Auto`, enable
 the bundled, QAIC-configured NFD subchart during installation:
@@ -75,9 +59,7 @@ carrying QAIC hardware, and then auto-enrolls those nodes for kernel module load
 Selector mode (`enrollment.mode: Selector`) needs no NFD at all.
 
 The chart also installs the `QAICClusterConfig` CRD. The singleton must be
-named `cluster`; KMM and NFD are external by default. Enabling the KMM Helm
-dependency is an installation convenience and does not implement
-`spec.kmm.mode: Managed`; configure the singleton with external KMM mode. Set
+named `cluster`; NFD is external by default. Set
 `spec.exposure.draDriver.mode: Auto` or `Managed` only when the operator should
 own the DRA driver operands. Like `devicePlugin`, the singleton's `draDriver` is
 a default: a `QAICDriver` that sets `spec.exposure` owns the whole block, and the
@@ -184,3 +166,10 @@ helm install qaic-operator \
   --namespace qaic-operator-system --create-namespace \
   --set node-feature-discovery.enabled=true
 ```
+
+## Advanced
+
+- [Operator-managed driver installation with Kernel Module Management (KMM)](https://github.com/qualcomm/qaic-helm-charts/blob/main/docs/advanced/kmm.md):
+  let the operator build and load the QAIC kernel modules and firmware instead
+  of using a driver installed on the host, including the optional bundled KMM
+  subchart.

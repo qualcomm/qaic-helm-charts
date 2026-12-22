@@ -9,7 +9,7 @@ Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
 
 | Chart | Description |
 |---|---|
-| [`qaic-operator`](charts/qaic-operator/README.md) | The QAIC operator: kernel module loading through KMM, optional NFD hardware discovery, and the DRA driver |
+| [`qaic-operator`](charts/qaic-operator/README.md) | The QAIC operator. It prepares QAIC nodes and makes their accelerators available to workloads through Dynamic Resource Allocation (DRA) or a device plugin |
 
 ## Branches
 
@@ -17,9 +17,13 @@ Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
 
 ## Requirements
 
-- A Kubernetes cluster with nodes carrying Qualcomm Cloud AI accelerators
-- Helm 3 or later
-- cert-manager, if you enable the bundled Kernel Module Management (KMM) subchart
+- Kubernetes 1.33 or later, with containerd 2.0 or later, and cluster-admin
+  access. The quickstart below requests accelerators as DRA extended resources,
+  which needs Kubernetes 1.36 or later.
+- Linux `amd64` nodes with Qualcomm Cloud AI accelerators and the QAIC driver
+  installed from the Cloud AI Platform SDK. See the
+  [Cloud AI SDK installation guide](https://qualcomm.github.io/cloud-ai-sdk-pages/latest/Getting-Started/Installation/).
+- Helm 3 or later.
 
 ## Installation Instructions
 
@@ -34,6 +38,111 @@ helm install qaic-operator \
   --version 0.3.1 \
   --namespace qaic-operator-system --create-namespace
 ```
+
+Check that the operator is running and that both QAIC CRDs are installed:
+
+```sh
+kubectl get pods --namespace qaic-operator-system
+kubectl get crd qaicclusterconfigs.qaic.qualcomm.com qaicdrivers.qaic.qualcomm.com
+```
+
+## Quickstart
+
+This path uses the QAIC driver that is already installed on your nodes. The
+operator prepares those nodes, runs the DRA driver on them, and the scheduler
+allocates accelerators to pods that request them. The chart does not create
+any QAIC resources, so you create them in the steps below.
+
+1. Label each node that has QAIC accelerators:
+
+   ```sh
+   kubectl label node <node> qaic.qualcomm.com/device.present=true
+   ```
+
+2. Set the cluster-wide policy. Save the following as
+   `qaic-cluster-config.yaml`:
+
+   ```yaml
+   apiVersion: qaic.qualcomm.com/v1alpha1
+   kind: QAICClusterConfig
+   metadata:
+     name: cluster
+   spec:
+     exposure:
+       mode: DRA
+       draDriver:
+         mode: Managed
+   ```
+
+   The resource must be named `cluster`. Fields you leave out keep their
+   defaults.
+
+3. Create a driver pool for the labeled nodes. Save the following as
+   `qaic-driver.yaml`:
+
+   ```yaml
+   apiVersion: qaic.qualcomm.com/v1alpha1
+   kind: QAICDriver
+   metadata:
+     name: qaic
+   spec:
+     nodeSelector:
+       qaic.qualcomm.com/device.present: "true"
+   ```
+
+4. Apply both resources and check the pool:
+
+   ```sh
+   kubectl apply -f qaic-cluster-config.yaml -f qaic-driver.yaml
+   kubectl get qaicdriver qaic
+   kubectl get qaicdriver qaic \
+     -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+   kubectl get resourceslices
+   ```
+
+   The pool is ready for workloads when `HostSetupReady` and `ExposureReady`
+   are `True` and each labeled node publishes a `ResourceSlice`.
+
+5. Run a pod that requests one accelerator. Save the following as
+   `qaic-pod.yaml`, and use the image tag that matches the Platform SDK
+   version on your nodes:
+
+   ```yaml
+   apiVersion: v1
+   kind: Pod
+   metadata:
+     name: qaic-pod
+   spec:
+     restartPolicy: Never
+     containers:
+     - name: qaic
+       image: ghcr.io/quic/cloud_ai_inference_ubuntu24:1.22.8.1
+       command: ["sleep", "3600"]
+       resources:
+         limits:
+           qualcomm.com/qaic: 1
+   ```
+
+   ```sh
+   kubectl apply -f qaic-pod.yaml
+   kubectl get pod qaic-pod -w
+   kubectl get resourceclaims
+   ```
+
+   The pod starts on a QAIC node, and a `ResourceClaim` shows the allocated
+   accelerator.
+
+6. Clean up:
+
+   ```sh
+   kubectl delete -f qaic-pod.yaml
+   kubectl delete -f qaic-driver.yaml -f qaic-cluster-config.yaml
+   helm uninstall qaic-operator --namespace qaic-operator-system
+   ```
+
+The [`qaic-operator` chart README](charts/qaic-operator/README.md) covers the
+chart options, automatic node discovery, claim splitting, monitoring, and
+advanced integrations.
 
 ## Usage
 
@@ -55,6 +164,7 @@ deploys: `qaic-operator` 0.3.1 deploys operator 0.3.1.
 
 ```
 charts/<chart>/   one directory per chart
+docs/             documentation beyond the chart READMEs
 hack/             helper scripts used by the Makefile
 Makefile          dependencies, lint, package
 ```
@@ -72,14 +182,22 @@ Chart changes merged without a version bump are not published.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and for
 how chart content is kept in sync with the component sources.
 
+## Related projects
+
+- [Cloud AI SDK documentation](https://qualcomm.github.io/cloud-ai-sdk-pages/latest/)
+- [cloud-ai-sdk](https://github.com/qualcomm/cloud-ai-sdk): examples and
+  tutorials for Cloud AI accelerators
+- [cloud-ai-containers](https://github.com/qualcomm/cloud-ai-containers):
+  container images for Cloud AI workloads
+
 ## Getting in Contact
 
-* [Report an Issue on GitHub](../../issues)
+* [Report an Issue on GitHub](https://github.com/qualcomm/qaic-helm-charts/issues)
 
 ## License
 
 qaic-helm-charts is licensed under the [BSD-3-Clause-Clear License](https://spdx.org/licenses/BSD-3-Clause-Clear.html). See [LICENSE.txt](LICENSE.txt) for the full license text.
 
-Packaged `qaic-operator` charts also include the upstream KMM and NFD Helm
-charts, which are licensed under the Apache License, Version 2.0. See
+Packaged `qaic-operator` charts also include third-party Helm charts that are
+licensed under the Apache License, Version 2.0. See
 [charts/qaic-operator/NOTICE](charts/qaic-operator/NOTICE).
