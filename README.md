@@ -28,7 +28,8 @@ Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
 ## Installation Instructions
 
 Charts are published to a Helm repository hosted on GitHub Pages. Add the
-repository, then install the chart:
+repository, then install the chart with its bundled Node Feature Discovery
+(NFD), which finds the nodes that have QAIC accelerators:
 
 ```sh
 helm repo add qaic https://qualcomm.github.io/qaic-helm-charts
@@ -36,8 +37,13 @@ helm repo update
 helm install qaic-operator \
   qaic/qaic-operator \
   --version 0.3.1 \
-  --namespace qaic-operator-system --create-namespace
+  --namespace qaic-operator-system --create-namespace \
+  --set node-feature-discovery.enabled=true
 ```
+
+If the cluster already runs NFD, leave out
+`--set node-feature-discovery.enabled=true` and configure the existing NFD as
+described in the [chart README](charts/qaic-operator/README.md#option-1-bring-your-own-nfd).
 
 Check that the operator is running and that both QAIC CRDs are installed:
 
@@ -53,13 +59,7 @@ operator prepares those nodes, runs the DRA driver on them, and the scheduler
 allocates accelerators to pods that request them. The chart does not create
 any QAIC resources, so you create them in the steps below.
 
-1. Label each node that has QAIC accelerators:
-
-   ```sh
-   kubectl label node <node> qaic.qualcomm.com/device.present=true
-   ```
-
-2. Set the cluster-wide policy. Save the following as
+1. Set the cluster-wide policy. Save the following as
    `qaic-cluster-config.yaml`:
 
    ```yaml
@@ -68,6 +68,8 @@ any QAIC resources, so you create them in the steps below.
    metadata:
      name: cluster
    spec:
+     enrollment:
+       mode: Auto
      exposure:
        mode: DRA
        draDriver:
@@ -75,9 +77,11 @@ any QAIC resources, so you create them in the steps below.
    ```
 
    The resource must be named `cluster`. Fields you leave out keep their
-   defaults.
+   defaults. With `enrollment.mode: Auto`, the operator gives NFD a rule that
+   labels each node with a QAIC accelerator
+   `qaic.qualcomm.com/device.present=true`.
 
-3. Create a driver pool for the labeled nodes. Save the following as
+2. Create a driver pool for the nodes that NFD labels. Save the following as
    `qaic-driver.yaml`:
 
    ```yaml
@@ -90,20 +94,26 @@ any QAIC resources, so you create them in the steps below.
        qaic.qualcomm.com/device.present: "true"
    ```
 
-4. Apply both resources and check the pool:
+   If NFD later stops reporting the accelerator on a node, NFD removes the
+   label, and the node leaves the pool until the label returns.
+
+3. Apply both resources and check the pool:
 
    ```sh
    kubectl apply -f qaic-cluster-config.yaml -f qaic-driver.yaml
+   kubectl get nodes -l qaic.qualcomm.com/device.present=true
    kubectl get qaicdriver qaic
    kubectl get qaicdriver qaic \
      -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
    kubectl get resourceslices
    ```
 
-   The pool is ready for workloads when `HostSetupReady` and `ExposureReady`
-   are `True` and each labeled node publishes a `ResourceSlice`.
+   NFD usually labels the QAIC nodes within a minute. The pool is ready for
+   workloads when `HostSetupReady` and `ExposureReady` are `True` and each QAIC
+   node publishes a `ResourceSlice`. The `Discovery` condition reports how many
+   nodes NFD found.
 
-5. Run a pod that requests one accelerator. Save the following as
+4. Run a pod that requests one accelerator. Save the following as
    `qaic-pod.yaml`, and use the image tag that matches the Platform SDK
    version on your nodes:
 
@@ -134,13 +144,21 @@ any QAIC resources, so you create them in the steps below.
    accelerator. The pod can use the accelerator when `qaic-util` lists a
    device with `Status:Ready`.
 
-6. Clean up:
+5. Clean up:
 
    ```sh
    kubectl delete -f qaic-pod.yaml
    kubectl delete -f qaic-driver.yaml -f qaic-cluster-config.yaml
    helm uninstall qaic-operator --namespace qaic-operator-system
    ```
+
+To run without NFD, install the chart without
+`--set node-feature-discovery.enabled=true`, leave out the `enrollment` block
+in step 1, and label each QAIC node yourself:
+
+```sh
+kubectl label node <node> qaic.qualcomm.com/device.present=true
+```
 
 The [`qaic-operator` chart README](charts/qaic-operator/README.md) covers the
 chart options, automatic node discovery, claim splitting, monitoring, and
