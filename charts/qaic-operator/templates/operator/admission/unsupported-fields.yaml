@@ -1,0 +1,73 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+# Admission warnings for spec fields the schema accepts but the operator does
+# not act on yet. The bindings use validationActions: [Warn], so the object is
+# still accepted and kubectl prints the message. The operator also reports the
+# same fields in the Unimplemented status condition (ResolvedSpec.Unimplemented
+# in api/v1alpha1/resolve.go); keep the two lists in sync.
+#
+# One policy per kind, so each expression is checked against a single schema.
+# An expression must be true for the object to pass; the message is shown when
+# it is false.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: qaic-qaicdriver-unsupported-fields
+spec:
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["qaic.qualcomm.com"]
+      apiVersions: ["*"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["qaicdrivers"]
+  validations:
+  - expression: >-
+      object.?spec.?stack.?driver.?sign.?keySecret.orValue('') == '' &&
+      object.?spec.?stack.?driver.?sign.?certSecret.orValue('') == ''
+    message: "stack.driver.sign is set, but module signing is not implemented; the field is ignored"
+  - expression: >-
+      object.?spec.?stack.?driver.?build.?maxConcurrent.orValue(0) == 0
+    message: "stack.driver.build.maxConcurrent is set, but KMM has no build concurrency control; the field is ignored"
+  - expression: >-
+      object.?spec.?stack.?driver.?kmodImage.?credentialRefresh.?provider.orValue('None') != 'ECR'
+    message: "stack.driver.kmodImage.credentialRefresh.provider=ECR is set, but credential refresh is not implemented; the field is ignored"
+  - expression: >-
+      object.?spec.?validation.?expected.?firmwareSHA256.orValue('') == ''
+    message: "validation.expected.firmwareSHA256 is set, but firmware digest comparison is not implemented; the field is ignored"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: qaic-qaicdriver-unsupported-fields
+spec:
+  policyName: qaic-qaicdriver-unsupported-fields
+  validationActions: ["Warn"]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: qaic-qaicclusterconfig-unsupported-fields
+spec:
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+    - apiGroups: ["qaic.qualcomm.com"]
+      apiVersions: ["*"]
+      operations: ["CREATE", "UPDATE"]
+      resources: ["qaicclusterconfigs"]
+  validations:
+  - expression: >-
+      object.?spec.?imageVerification.?policy.orValue('Disabled') == 'Disabled'
+    message: "imageVerification.policy is Warn or Enforce, but image signature verification is not implemented; the field is ignored"
+  - expression: >-
+      object.?spec.?validation.?expected.?firmwareSHA256.orValue('') == ''
+    message: "validation.expected.firmwareSHA256 is set, but firmware digest comparison is not implemented; the field is ignored"
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: qaic-qaicclusterconfig-unsupported-fields
+spec:
+  policyName: qaic-qaicclusterconfig-unsupported-fields
+  validationActions: ["Warn"]

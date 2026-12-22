@@ -1,0 +1,143 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+# A ResourceClaim holds at most 32 devices, and the scheduler puts all of a
+# pod's DRA extended resources (across every container and device class) into
+# a single claim, so a pod whose extended resources add up to more than 32 can
+# never be scheduled. This policy moves qualcomm.com/qaic out of that claim:
+# each container's request becomes pod resource claims from fixed size
+# templates, as many 32s as fit plus the remainder in binary.
+#
+#   limits: {qualcomm.com/qaic: 45}
+#     -> resourceClaims qaic-c<container index>-0..3 from templates
+#        qaic-x32, qaic-x8, qaic-x4 and qaic-x1; the extended resource is removed
+#
+# Pods can only reference templates in their own namespace, so the chart
+# creates the templates in each of splitClaims.namespaces and the binding
+# matches exactly those namespaces; pods anywhere else are left untouched.
+#
+# The template names are literals rather than the policy's paramKind: on
+# Kubernetes 1.36, deleting and recreating a policy with a paramKind (as helm
+# uninstall and install do) leaves the apiserver with a stopped param informer
+# until it restarts, and the policy then silently stops mutating.
+#
+# Unlike unsupported-fields.yaml this file is Helm-only, with no copy in
+# operator/config/admission: the namespaces come from chart values.
+{{- with .Values.splitClaims }}
+{{- if and .enabled .namespaces }}
+{{- if not ($.Capabilities.APIVersions.Has "admissionregistration.k8s.io/v1/MutatingAdmissionPolicy") }}
+{{- fail "splitClaims needs admissionregistration.k8s.io/v1 MutatingAdmissionPolicy (Kubernetes 1.36+); set splitClaims.enabled=false on older clusters" }}
+{{- end }}
+{{- range $ns := .namespaces }}
+{{- range $count := list 32 16 8 4 2 1 }}
+---
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: qaic-x{{ $count }}
+  namespace: {{ $ns }}
+  labels:
+    {{- include "qaic-operator.labels" $ | nindent 4 }}
+spec:
+  spec:
+    devices:
+      requests:
+        - name: qaic
+          exactly:
+            deviceClassName: qaic.qualcomm.com
+            allocationMode: ExactCount
+            count: {{ $count }}
+{{- end }}
+{{- end }}
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicy
+metadata:
+  name: {{ include "qaic-operator.fullname" $ }}-split-claims
+  labels:
+    {{- include "qaic-operator.labels" $ | nindent 4 }}
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  # Only pods above the 32 device claim limit reach the mutation, so failing
+  # closed cannot affect any other pod.
+  failurePolicy: Fail
+  # Requests are read first; limits cover pods that set only limits, which
+  # defaulting normally copies into requests anyway.
+  matchConditions:
+    - name: extended-resources-over-32
+      expression: >-
+        object.spec.containers.map(c,
+          ['qualcomm.com/qaic', 'qualcomm.com/qaic-ultra',
+           'qualcomm.com/qaic-ultra-plus', 'qualcomm.com/qaic-ai80-ultra',
+           'qualcomm.com/qaic-ai100-ultra', 'qualcomm.com/qaic-ai200'].map(r,
+            quantity(string(c.?resources.?requests[?r].orValue(
+              c.?resources.?limits[?r].orValue('0')))).asInteger()).sum()
+        ).sum() > 32
+    - name: requests-resource
+      expression: >-
+        object.spec.containers.exists(c,
+          'qualcomm.com/qaic' in c.?resources.?requests.orValue({}) ||
+          'qualcomm.com/qaic' in c.?resources.?limits.orValue({}))
+  variables:
+    - name: resource
+      expression: "'qualcomm.com/qaic'"
+    - name: counts
+      expression: >-
+        object.spec.containers.map(c,
+          quantity(string(c.?resources.?requests[?variables.resource].orValue(
+            c.?resources.?limits[?variables.resource].orValue('0')))).asInteger())
+    - name: chunks
+      expression: >-
+        variables.counts.map(n,
+          lists.range(n / 32).map(i, 32) +
+          [16, 8, 4, 2, 1].filter(b, (n % 32) / b % 2 == 1))
+    - name: claims
+      expression: >-
+        lists.range(size(variables.chunks)).map(i,
+          lists.range(size(variables.chunks[i])).map(j, {
+            'name': 'qaic-c' + string(i) + '-' + string(j),
+            'resourceClaimTemplateName': 'qaic-x' + string(variables.chunks[i][j])}))
+  reinvocationPolicy: Never
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          lists.range(size(object.spec.containers)).filter(i, variables.counts[i] > 0).map(i,
+            ["requests", "limits"].filter(f,
+              f == "requests" ? variables.resource in object.spec.containers[i].resources.?requests.orValue({}) :
+                                variables.resource in object.spec.containers[i].resources.?limits.orValue({})
+            ).map(f, JSONPatch{op: "remove",
+              path: "/spec/containers/" + string(i) + "/resources/" + f + "/" + jsonpatch.escapeKey(variables.resource)}) +
+            (has(object.spec.containers[i].resources.claims)
+              ? variables.claims[i].map(e, JSONPatch{op: "add",
+                  path: "/spec/containers/" + string(i) + "/resources/claims/-", value: {"name": e.name}})
+              : [JSONPatch{op: "add",
+                  path: "/spec/containers/" + string(i) + "/resources/claims",
+                  value: variables.claims[i].map(e, {"name": e.name})}])
+          ).flatten() +
+          (has(object.spec.resourceClaims)
+            ? variables.claims.flatten().map(e, JSONPatch{op: "add", path: "/spec/resourceClaims/-", value: e})
+            : [JSONPatch{op: "add", path: "/spec/resourceClaims", value: variables.claims.flatten()}])
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: {{ include "qaic-operator.fullname" $ }}-split-claims
+  labels:
+    {{- include "qaic-operator.labels" $ | nindent 4 }}
+spec:
+  policyName: {{ include "qaic-operator.fullname" $ }}-split-claims
+  matchResources:
+    # Exactly the namespaces the chart created the templates in.
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values:
+            {{- toYaml .namespaces | nindent 12 }}
+{{- end }}
+{{- end }}

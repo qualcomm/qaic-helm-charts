@@ -25,7 +25,7 @@ Steps to reproduce the behavior:
 A clear and concise description of what you expected to happen.
 
 **Environment (please complete the following information):**
- - Chart and version: [e.g. qaic-operator 0.2.1]
+ - Chart and version: [e.g. qaic-operator 0.3.1]
  - Helm version: [output of `helm version --short`]
  - Kubernetes version and distribution: [e.g. v1.34, kubeadm]
  - Node OS and kernel: [e.g. Ubuntu 24.04, 6.8.0]

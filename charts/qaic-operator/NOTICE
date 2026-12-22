@@ -12,7 +12,7 @@ licensed under the Apache License, Version 2.0, reproduced below.
 kmm (Kernel Module Management) Helm chart 0.1.0
   Copyright The Kubernetes Authors.
   Source: https://github.com/kubernetes-sigs/kernel-module-management
-          tag v2.7.0, commit 2997771a268ae9d5d0635b7084ed11d074dd85f4,
+          tag v2.8.0, commit e0a43dfa74872f993b1d9f8735aeb00f0717e796,
           path deployment/helm/kmm
   License: Apache-2.0
 

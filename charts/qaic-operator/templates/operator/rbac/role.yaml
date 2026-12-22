@@ -10,7 +10,6 @@ rules:
   - ""
   resources:
   - configmaps
-  - namespaces
   - serviceaccounts
   - services
   verbs:
@@ -22,6 +21,7 @@ rules:
   - ""
   resources:
   - events
+  - namespaces
   verbs:
   - create
   - patch
@@ -52,6 +52,14 @@ rules:
   - ""
   resources:
   - secrets
+  verbs:
+  - get
+- apiGroups:
+  - apiextensions.k8s.io
+  resourceNames:
+  - nodemodulesconfigs.kmm.sigs.x-k8s.io
+  resources:
+  - customresourcedefinitions
   verbs:
   - get
 - apiGroups:
@@ -151,6 +159,7 @@ rules:
   - create
   - delete
   - get
+  - list
   - patch
 - apiGroups:
   - resource.k8s.io

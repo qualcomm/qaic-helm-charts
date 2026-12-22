@@ -86,8 +86,9 @@ spec:
                 type: object
               exposure:
                 description: |-
-                  Exposure overrides QAICClusterConfig.spec.exposure for this pool. Its
-                  draDriver sub-block is ignored: the DRA driver is cluster-wide.
+                  Exposure overrides QAICClusterConfig.spec.exposure for this pool,
+                  including the pool's DRA driver. DRA device classes are cluster-wide and
+                  stay on QAICClusterConfig.
                 properties:
                   devicePlugin:
                     default: {}
@@ -111,6 +112,11 @@ spec:
                         required:
                         - repo
                         type: object
+                        x-kubernetes-validations:
+                        - message: image.tag and image.digest are mutually exclusive;
+                            set only one
+                          rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                            == 0 || size(self.digest) == 0'
                       mode:
                         default: Auto
                         description: |-
@@ -130,43 +136,10 @@ spec:
                   draDriver:
                     default: {}
                     description: |-
-                      DRADriver is only read from QAICClusterConfig. A per-pool override of
-                      this block is ignored, because the DRA driver is a single cluster-wide
-                      DaemonSet rather than a per-pool operand.
+                      DRADriverSpec configures the DRA driver. Its image tag is deliberately
+                      decoupled from any pool's driver version: the DRA driver tracks the Kubernetes
+                      resource.k8s.io API, not the QAIC SDK.
                     properties:
-                      deviceClasses:
-                        items:
-                          properties:
-                            extendedResourceName:
-                              maxLength: 253
-                              type: string
-                            model:
-                              maxLength: 64
-                              type: string
-                            name:
-                              maxLength: 253
-                              minLength: 1
-                              type: string
-                            sku:
-                              maxLength: 64
-                              type: string
-                            skus:
-                              items:
-                                maxLength: 64
-                                type: string
-                              maxItems: 16
-                              type: array
-                            type:
-                              enum:
-                              - soc
-                              - card
-                              type: string
-                          required:
-                          - name
-                          - type
-                          type: object
-                        maxItems: 16
-                        type: array
                       deviceTaints:
                         description: |-
                           DeviceTaints marks published devices. Taints on a SoC propagate to its card;
@@ -177,11 +150,14 @@ spec:
                               key: qaic.qualcomm.com/maintenance
                               effect: NoSchedule
                             - device: card0
+                              nodeName: worker-1
                               key: qaic.qualcomm.com/maintenance
                               value: degraded
                               effect: NoExecute
 
-                          Claims avoid tainted devices without a matching toleration.
+                          An entry without nodeName taints that device on every node; with nodeName
+                          it taints only that node's device. Claims avoid tainted devices without a
+                          matching toleration.
                         items:
                           description: DeviceTaint marks one published DRA device
                             (for example accel1 or card0) with a taint.
@@ -204,6 +180,13 @@ spec:
                               maxLength: 316
                               minLength: 1
                               pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$
+                              type: string
+                            nodeName:
+                              description: |-
+                                NodeName limits the taint to the device on this node. When empty, the
+                                device is tainted on every node the DRA driver runs on.
+                              maxLength: 253
+                              pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                               type: string
                             value:
                               maxLength: 63
@@ -228,7 +211,7 @@ spec:
                         type: string
                       image:
                         description: |-
-                          ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                          ImageSpec locates a container image. At most one of tag or digest may be set.
                           An empty value is equivalent to unset; the controller supplies site defaults.
                         properties:
                           digest:
@@ -245,11 +228,18 @@ spec:
                         required:
                         - repo
                         type: object
+                        x-kubernetes-validations:
+                        - message: image.tag and image.digest are mutually exclusive;
+                            set only one
+                          rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                            == 0 || size(self.digest) == 0'
                       mode:
                         default: Auto
                         description: |-
-                          DRADriverMode controls the cluster-wide DRA driver DaemonSet. Auto keys off
-                          whether any pool asks for DRA exposure.
+                          DRADriverMode independently controls whether a pool's DRA driver runs,
+                          mirroring DevicePluginMode. Auto follows exposure.mode: the driver runs only
+                          in DRA mode. External means the driver is installed outside the operator
+                          (charts/qaic-dra-driver), so the operator neither applies nor deletes it.
                         enum:
                         - Auto
                         - Managed
@@ -262,9 +252,10 @@ spec:
                         default:
                           qaic.qualcomm.com/device.present: "true"
                         description: |-
-                          NodeSelector restricts the DRA driver to nodes with QAIC hardware. It
-                          defaults to the NFD discovery label from manifests/nfd, matching
-                          charts/qaic-dra-driver. Set it to an empty map to run everywhere.
+                          NodeSelector restricts the DRA driver to nodes with QAIC hardware, on top
+                          of the pool's own spec.nodeSelector. It defaults to the NFD discovery
+                          label from manifests/nfd, matching charts/qaic-dra-driver. Set it to an
+                          empty map to run on every node the pool selects.
                         type: object
                       rediscoverInterval:
                         default: 30s
@@ -298,14 +289,18 @@ spec:
                     - None
                     type: string
                 type: object
-              fallback:
-                default: false
-                description: |-
-                  Fallback marks this pool as lowest precedence when several pools select
-                  the same node. Conflicts are reported, never resolved by mutation:
-                  mutual exclusion would need a validating webhook, which this project
-                  deliberately does not run.
-                type: boolean
+                x-kubernetes-validations:
+                - message: the device plugin and the DRA driver cannot both run; disable
+                    one of them
+                  rule: '!(((has(self.devicePlugin) && has(self.devicePlugin.mode)
+                    ? self.devicePlugin.mode : ''Auto'') == ''Managed'' || ((has(self.devicePlugin)
+                    && has(self.devicePlugin.mode) ? self.devicePlugin.mode : ''Auto'')
+                    == ''Auto'' && (has(self.mode) ? self.mode : ''DevicePlugin'')
+                    == ''DevicePlugin'')) && ((has(self.draDriver) && has(self.draDriver.mode)
+                    ? self.draDriver.mode : ''Auto'') == ''Managed'' || ((has(self.draDriver)
+                    && has(self.draDriver.mode) ? self.draDriver.mode : ''Auto'')
+                    == ''Auto'' && (has(self.mode) ? self.mode : ''DevicePlugin'')
+                    == ''DRA'')))'
               hostSetup:
                 description: HostSetup overrides QAICClusterConfig.spec.hostSetup
                   for this pool.
@@ -344,12 +339,17 @@ spec:
                     required:
                     - repo
                     type: object
+                    x-kubernetes-validations:
+                    - message: image.tag and image.digest are mutually exclusive;
+                        set only one
+                      rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                        == 0 || size(self.digest) == 0'
                   enabled:
                     default: true
                     type: boolean
                   image:
                     description: |-
-                      ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                      ImageSpec locates a container image. At most one of tag or digest may be set.
                       An empty value is equivalent to unset; the controller supplies site defaults.
                     properties:
                       digest:
@@ -366,6 +366,11 @@ spec:
                     required:
                     - repo
                     type: object
+                    x-kubernetes-validations:
+                    - message: image.tag and image.digest are mutually exclusive;
+                        set only one
+                      rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                        == 0 || size(self.digest) == 0'
                   nfdLabeler:
                     default: {}
                     description: NFDLabeler configures the nfd-labeler sidecar container.
@@ -393,12 +398,16 @@ spec:
                         default: {}
                         properties:
                           address:
+                            description: |-
+                              Address is the QMonitor gRPC endpoint used by AICM. In External mode,
+                              QMonitorReady=True means that the endpoint is configured, not that
+                              the endpoint is reachable.
                             maxLength: 253
                             type: string
                         type: object
                       image:
                         description: |-
-                          ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                          ImageSpec locates a container image. At most one of tag or digest may be set.
                           An empty value is equivalent to unset; the controller supplies site defaults.
                         properties:
                           digest:
@@ -415,6 +424,11 @@ spec:
                         required:
                         - repo
                         type: object
+                        x-kubernetes-validations:
+                        - message: image.tag and image.digest are mutually exclusive;
+                            set only one
+                          rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                            == 0 || size(self.digest) == 0'
                       mode:
                         default: Disabled
                         enum:
@@ -432,6 +446,12 @@ spec:
                       rule: (has(self.mode) && self.mode == 'External') || !has(self.external)
                         || !has(self.external.address) || size(self.external.address)
                         == 0
+                    - message: qmonitor.image.tag or qmonitor.image.digest is required
+                        when mode=Managed; use the QMonitor build matching the device
+                        firmware
+                      rule: '!has(self.mode) || self.mode != ''Managed'' || (has(self.image)
+                        && ((has(self.image.tag) && size(self.image.tag) > 0) || (has(self.image.digest)
+                        && size(self.image.digest) > 0)))'
                   serviceMonitor:
                     default: Disabled
                     enum:
@@ -466,7 +486,7 @@ spec:
                         type: boolean
                       image:
                         description: |-
-                          ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                          ImageSpec locates a container image. At most one of tag or digest may be set.
                           An empty value is equivalent to unset; the controller supplies site defaults.
                         properties:
                           digest:
@@ -483,6 +503,11 @@ spec:
                         required:
                         - repo
                         type: object
+                        x-kubernetes-validations:
+                        - message: image.tag and image.digest are mutually exclusive;
+                            set only one
+                          rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                            == 0 || size(self.digest) == 0'
                       interval:
                         default: 30s
                         pattern: ^([0-9]+(\.[0-9]+)?(ns|us|ms|s|m|h))+$
@@ -498,6 +523,13 @@ spec:
                         minimum: 1
                         type: integer
                     type: object
+                    x-kubernetes-validations:
+                    - message: telemetry.image.tag or telemetry.image.digest is required
+                        when telemetry.enabled=true; use the AICM build matching the
+                        device firmware
+                      rule: '!has(self.enabled) || !self.enabled || (has(self.image)
+                        && ((has(self.image.tag) && size(self.image.tag) > 0) || (has(self.image.digest)
+                        && size(self.image.digest) > 0)))'
                 type: object
                 x-kubernetes-validations:
                 - message: telemetry.enabled requires qmonitor.mode to be Managed
@@ -514,7 +546,16 @@ spec:
                   type: string
                 default:
                   qaic.qualcomm.com/kmm-managed: "true"
+                description: |-
+                  An explicitly empty selector is rejected: it would select every node.
+                  Each node must match at most one QAICDriver. A node matched by several is
+                  reported as Conflicted on every pool that matches it, and no pool loads or
+                  changes the driver there until the selectors or node labels are fixed.
                 type: object
+                x-kubernetes-validations:
+                - message: spec.nodeSelector must not be empty; an empty selector
+                    would select every node
+                  rule: size(self) > 0
               operandNamespace:
                 default: qaic-operator-system
                 maxLength: 63
@@ -665,12 +706,15 @@ spec:
                         type: object
                       inTreePolicy:
                         default: Replace
-                        description: InTreePolicy decides what happens to in-tree
-                          QAIC modules.
+                        description: Accept is reserved and not implemented yet.
                         enum:
                         - Replace
                         - Accept
                         type: string
+                        x-kubernetes-validations:
+                        - message: stack.driver.inTreePolicy=Accept is not implemented
+                            yet; use Replace
+                          rule: self != 'Accept'
                       kernels:
                         default: {}
                         properties:
@@ -746,6 +790,10 @@ spec:
                         - message: stack.driver.kmodImage.digest is not supported;
                             the tag is computed per kernel
                           rule: '!has(self.digest) || size(self.digest) == 0'
+                        - message: image.tag and image.digest are mutually exclusive;
+                            set only one
+                          rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                            == 0 || size(self.digest) == 0'
                       manage:
                         default: true
                         description: |-
@@ -818,7 +866,7 @@ spec:
                     type: object
                   image:
                     description: |-
-                      ImageSpec locates a container image. Exactly one of tag or digest may be set.
+                      ImageSpec locates a container image. At most one of tag or digest may be set.
                       An empty value is equivalent to unset; the controller supplies site defaults.
                     properties:
                       digest:
@@ -835,6 +883,11 @@ spec:
                     required:
                     - repo
                     type: object
+                    x-kubernetes-validations:
+                    - message: image.tag and image.digest are mutually exclusive;
+                        set only one
+                      rule: '!has(self.tag) || !has(self.digest) || size(self.tag)
+                        == 0 || size(self.digest) == 0'
                 type: object
             type: object
             x-kubernetes-validations:
@@ -848,6 +901,43 @@ spec:
                 == 0 || self.rollout.approvedVersion == self.stack.driver.version'
           status:
             properties:
+              buildFailures:
+                description: |-
+                  BuildFailures reports KMM in-cluster build Pod failures for this
+                  driver's Module, grouped by terminated reason.
+                items:
+                  description: |-
+                    BuildFailureStatus reports one way KMM's in-cluster build Pods for this
+                    driver's Module have failed, grouped by the kaniko container's terminated
+                    reason. KernelTargets/Examples count/list affected kernel versions rather
+                    than nodes, since a build Pod is per-(Module, kernel), not per-node.
+                  properties:
+                    examples:
+                      description: Examples lists up to 5 affected kernel versions.
+                      items:
+                        type: string
+                      maxItems: 5
+                      type: array
+                    kernelTargets:
+                      description: KernelTargets is the number of kernel builds that
+                        hit this reason.
+                      format: int32
+                      type: integer
+                    message:
+                      maxLength: 256
+                      type: string
+                    reason:
+                      type: string
+                  required:
+                  - kernelTargets
+                  - message
+                  - reason
+                  type: object
+                maxItems: 10
+                type: array
+                x-kubernetes-list-map-keys:
+                - reason
+                x-kubernetes-list-type: map
               conditions:
                 items:
                   description: Condition contains details for one aspect of the current
@@ -944,6 +1034,7 @@ spec:
                 type: string
               failures:
                 items:
+                  description: FailureStatus reports a node-scoped failure.
                   properties:
                     examples:
                       items:
@@ -951,6 +1042,7 @@ spec:
                       maxItems: 5
                       type: array
                     message:
+                      maxLength: 256
                       type: string
                     nodes:
                       format: int32

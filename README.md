@@ -31,21 +31,17 @@ helm repo add qaic https://qualcomm.github.io/qaic-helm-charts
 helm repo update
 helm install qaic-operator \
   qaic/qaic-operator \
-  --version 0.2.1 \
+  --version 0.3.1 \
   --namespace qaic-operator-system --create-namespace
 ```
-
-Then point the operator's host-setup agent at the public images, as described
-in [Use the public host-setup images](charts/qaic-operator/README.md#use-the-public-host-setup-images).
-Operator 0.2.1 cannot take these images from the chart.
 
 ## Usage
 
 List the chart values and CRDs:
 
 ```sh
-helm show values qaic/qaic-operator --version 0.2.1
-helm show crds qaic/qaic-operator --version 0.2.1
+helm show values qaic/qaic-operator --version 0.3.1
+helm show crds qaic/qaic-operator --version 0.3.1
 ```
 
 See each chart's README for its options.
@@ -53,7 +49,7 @@ See each chart's README for its options.
 ### Versioning
 
 A chart's `version` and `appVersion` match the release of the component it
-deploys: `qaic-operator` 0.2.1 deploys operator 0.2.1.
+deploys: `qaic-operator` 0.3.1 deploys operator 0.3.1.
 
 ## Development
 

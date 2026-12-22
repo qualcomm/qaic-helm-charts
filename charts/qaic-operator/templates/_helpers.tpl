@@ -46,17 +46,21 @@ ghcr.io/qualcomm/qaic-operator
 {{- end -}}
 
 {{/*
-Select the DRA image name that corresponds to the image tags published by CI.
-Keep this release/dev rule in sync with image_repository_suffix in the
+Select an operand image name that corresponds to the image tags published by
+CI. Takes (list $ "<release image name>" <override value>). Keep this
+release/dev rule in sync with image_repository_suffix in the
 release-coordinates job in qaic-k8s .github/workflows/ci.yml.
 */}}
-{{- define "qaic-operator.draImage" -}}
-{{- if .Values.draImage -}}
-{{- .Values.draImage -}}
-{{- else if or (eq .Chart.AppVersion "latest") (hasPrefix "pr-" .Chart.AppVersion) (hasPrefix "sha-" .Chart.AppVersion) -}}
-qaic-dra-driver-dev
+{{- define "qaic-operator.operandImage" -}}
+{{- $root := index . 0 -}}
+{{- $name := index . 1 -}}
+{{- $override := index . 2 -}}
+{{- if $override -}}
+{{- $override -}}
+{{- else if or (eq $root.Chart.AppVersion "latest") (hasPrefix "pr-" $root.Chart.AppVersion) (hasPrefix "sha-" $root.Chart.AppVersion) -}}
+{{- $name -}}-dev
 {{- else -}}
-qaic-dra-driver
+{{- $name -}}
 {{- end -}}
 {{- end -}}
 

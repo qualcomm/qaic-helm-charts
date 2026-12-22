@@ -15,7 +15,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/dra-config: {{ include (print $.Template.BasePath "/operator/dra-configmap.yaml") . | sha256sum }}
+        checksum/images-config: {{ include (print $.Template.BasePath "/operator/images-configmap.yaml") . | sha256sum }}
       labels:
         {{- include "qaic-operator.selectorLabels" . | nindent 8 }}
     spec:
@@ -41,8 +41,8 @@ spec:
                   fieldPath: metadata.namespace
             - name: OPERATOR_CONFIG_NAME
               value: {{ include "qaic-operator.fullname" . }}-config
-            - name: DRA_CONFIG_NAME
-              value: {{ include "qaic-operator.fullname" . }}-dra-config
+            - name: IMAGES_CONFIG_NAME
+              value: {{ include "qaic-operator.fullname" . }}-images-config
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

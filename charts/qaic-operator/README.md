@@ -23,53 +23,12 @@ helm install qaic-operator \
 ```
 
 The chart version matches the operator release. The chart pulls the matching
-operator and DRA driver images from `ghcr.io/qualcomm`. The host-setup and CDI
-generator images need one more step; see
-[Use the public host-setup images](#use-the-public-host-setup-images). KMM and
-NFD are optional dependencies and are disabled by default. cert-manager remains
-an external prerequisite for KMM's webhook.
+operator image from `ghcr.io/qualcomm` and sets the DRA driver, host-setup, and
+CDI generator images that the operator deploys to the same release under
+`ghcr.io/qualcomm`. KMM and NFD are optional dependencies and are disabled by
+default. cert-manager remains an external prerequisite for KMM's webhook.
 
-### Use the public host-setup images
-
-The operator runs a host-setup agent on each QAIC node. Operator 0.2.1 has
-built-in defaults for the host-setup and CDI generator images that point to a
-registry that is not public, and the chart cannot change them. Set the public
-images in the `QAICClusterConfig` singleton after the chart is installed and
-before you create any `QAICDriver`:
-
-```sh
-kubectl apply -f - << 'EOF'
-apiVersion: qaic.qualcomm.com/v1alpha1
-kind: QAICClusterConfig
-metadata:
-  name: cluster
-spec:
-  hostSetup:
-    image:
-      repo: ghcr.io/qualcomm/qaic-host-setup
-    cdiImage:
-      repo: ghcr.io/qualcomm/qaic-cdi-generator
-EOF
-```
-
-If the singleton already exists, add the images to it instead:
-
-```sh
-kubectl patch qaicclusterconfig cluster --type merge -p '{
-  "spec": {"hostSetup": {
-    "image": {"repo": "ghcr.io/qualcomm/qaic-host-setup"},
-    "cdiImage": {"repo": "ghcr.io/qualcomm/qaic-cdi-generator"}}}}'
-```
-
-- Leave `tag` unset. The operator then uses its own version as the tag, so the
-  images follow chart upgrades. Set `tag` or `digest` only to pin an image.
-- `image` runs the host-setup containers, including the NFD labeler sidecar.
-  `cdiImage` runs the CDI generator init container.
-- A `QAICDriver` that sets its own `spec.hostSetup` replaces the cluster block
-  entirely rather than merging with it. Such a driver must also set
-  `spec.hostSetup.image` and `spec.hostSetup.cdiImage` to the values above.
-
-To install the QAIC-configured upstream KMM v2.7.0 dependency, enable it during
+To install the QAIC-configured upstream KMM v2.8.0 dependency, enable it during
 installation:
 
 ```sh
@@ -80,25 +39,12 @@ helm install qaic-operator \
   --set kernel-module-management.enabled=true
 ```
 
-The bundled KMM uses the upstream KMM v2.7.0 images, pinned by digest, and
-isolates managed firmware under `/var/lib/firmware`. It is installed in the
-Helm release namespace, so set
+The bundled KMM uses the upstream KMM v2.8.0 images, pinned by digest, runs the
+upstream worker as root, and isolates managed firmware under
+`/var/lib/firmware`. It is installed in the Helm release namespace, so set
 `QAICClusterConfig.spec.kmm.namespace: qaic-operator-system` for the command
 above. Leave it disabled when KMM is already installed, and set that field to
 the external KMM namespace instead.
-
-> [!WARNING]
-> The upstream v2.7.0 worker runs as a non-root user, and KMM v2.7.0 does not
-> apply `worker.runAsUser` when it loads firmware. Every QAIC driver load
-> includes firmware, so the worker fails when it sets the kernel firmware path.
-> Until the chart moves to KMM v2.8, set
-> `kernel-module-management.controller.workerImage` to a worker image that runs
-> as root. The upstream image with `USER 0:0` added is enough:
->
-> ```dockerfile
-> FROM gcr.io/k8s-staging-kmm/kernel-module-management-worker@sha256:5237c1d570525c0f5de0ca2dcb0f4dda7dfd838b71a02830e821992255af5678
-> USER 0:0
-> ```
 
 To let the operator discover QAIC hardware with `enrollment.mode: Auto`, enable
 the bundled, QAIC-configured NFD subchart during installation:
@@ -133,7 +79,34 @@ named `cluster`; KMM and NFD are external by default. Enabling the KMM Helm
 dependency is an installation convenience and does not implement
 `spec.kmm.mode: Managed`; configure the singleton with external KMM mode. Set
 `spec.exposure.draDriver.mode: Auto` or `Managed` only when the operator should
-own the DRA driver operands.
+own the DRA driver operands. Like `devicePlugin`, the singleton's `draDriver` is
+a default: a `QAICDriver` that sets `spec.exposure` owns the whole block, and the
+operator runs one DRA DaemonSet per pool in its operand namespace.
+`draDriver.deviceClasses` is cluster-wide and only read from the singleton. The
+operator applies the DeviceClasses and the shared `qaic-dra-driver` ClusterRole
+while any pool runs an operator-managed DRA driver, and deletes them when none
+does, unless the singleton's `draDriver.mode` is `External`.
+
+### Splitting Claims
+
+A ResourceClaim holds at most 32 devices. If a pod requests more than that
+via DRA extended resources, then it will fail to schedule.
+
+When `splitClaims.enabled=true`, these requests are automatically split into
+several claims, each with a max size of 32 devices. Only pods within the
+namespaces set in `splitClaims.namespaces` will be split. The chart will create
+ResourceClaimTemplates within those namespaces.
+
+```sh
+helm upgrade --install qaic-operator qaic/qaic-operator \
+  --namespace qaic-operator-system \
+  --set splitClaims.enabled=true \
+  --set 'splitClaims.namespaces={default,inference}'
+```
+
+Claim splitting is disabled by default. When enabled without
+`splitClaims.namespaces`, it applies to the `default` namespace. This feature
+requires Kubernetes 1.36 or later.
 
 ### Monitoring
 

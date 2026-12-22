@@ -1,0 +1,22 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+# Operand default images are separate from the operator runtime configuration
+# so a chart upgrade can advance the managed operands independently. Keys are
+# flat and namespaced by operand: <operand>.<field>.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "qaic-operator.fullname" . }}-images-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "qaic-operator.labels" . | nindent 4 }}
+data:
+  dra.repository: {{ .Values.dra.repository | quote }}
+  dra.image: {{ include "qaic-operator.operandImage" (list . "qaic-dra-driver" .Values.dra.image) | quote }}
+  dra.tag: {{ default .Chart.AppVersion .Values.dra.tag | quote }}
+  hostSetup.repository: {{ .Values.hostSetup.repository | quote }}
+  hostSetup.image: {{ include "qaic-operator.operandImage" (list . "qaic-host-setup" .Values.hostSetup.image) | quote }}
+  hostSetup.tag: {{ default .Chart.AppVersion .Values.hostSetup.tag | quote }}
+  cdiGenerator.repository: {{ .Values.cdiGenerator.repository | quote }}
+  cdiGenerator.image: {{ include "qaic-operator.operandImage" (list . "qaic-cdi-generator" .Values.cdiGenerator.image) | quote }}
+  cdiGenerator.tag: {{ default .Chart.AppVersion .Values.cdiGenerator.tag | quote }}

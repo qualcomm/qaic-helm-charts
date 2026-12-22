@@ -5,8 +5,8 @@
 set -euo pipefail
 
 readonly KMM_REPOSITORY="https://github.com/kubernetes-sigs/kernel-module-management.git"
-readonly KMM_REF="v2.7.0"
-readonly KMM_COMMIT="2997771a268ae9d5d0635b7084ed11d074dd85f4"
+readonly KMM_REF="v2.8.0"
+readonly KMM_COMMIT="e0a43dfa74872f993b1d9f8735aeb00f0717e796"
 readonly KMM_CHART_PATH="deployment/helm/kmm"
 readonly KMM_CHART_VERSION="0.1.0"
 

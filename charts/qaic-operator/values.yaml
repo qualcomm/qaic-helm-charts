@@ -15,13 +15,33 @@ imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
 
-# Registry and namespace containing the operator-managed DRA driver image.
-draRepository: "ghcr.io/qualcomm"
-# DRA driver image name. An empty value selects the release or development image
-# name based on the chart appVersion.
-draImage: ""
-# DRA driver image tag. Defaults to this chart's appVersion when left empty.
-draTag: ""
+# Default images of operator-managed operands, published in the
+# <release>-images-config ConfigMap. A custom resource image overrides these.
+# An empty image selects the release or development image name based on the
+# chart appVersion. An empty tag defaults to this chart's appVersion.
+dra:
+  # Registry and namespace containing the DRA driver image.
+  repository: "ghcr.io/qualcomm"
+  image: ""
+  tag: ""
+hostSetup:
+  # Registry and namespace containing the host-setup agent image.
+  repository: "ghcr.io/qualcomm"
+  image: ""
+  tag: ""
+cdiGenerator:
+  # Registry and namespace containing the CDI generator image run by the
+  # host-setup agent.
+  repository: "ghcr.io/qualcomm"
+  image: ""
+  tag: ""
+
+# Configures settings for splitting claims above 32-device limit. Requires
+# Kubernetes 1.36 or later.
+splitClaims:
+  enabled: false
+  # Configure namespaces where claims can be split.
+  namespaces: ["default"]
 
 controller:
   leaderElect: true
@@ -61,18 +81,18 @@ terminationGracePeriodSeconds: 10
 
 kernel-module-management:
   enabled: false
-  # The upstream KMM chart is fetched from its v2.7.0 source commit during
+  # The upstream KMM chart is fetched from its v2.8.0 source commit during
   # Helm dependency preparation. It installs in this chart release namespace;
   # set QAICClusterConfig.spec.kmm.namespace to the same namespace.
   namePrefix: kmm-operator-
   controller:
-    image: gcr.io/k8s-staging-kmm/kernel-module-management-operator@sha256:d01bf7e55bc69c98b99c0f2c6bd59cf2ded91c83d638ffbaaba3c81d0c940870
-    workerImage: gcr.io/k8s-staging-kmm/kernel-module-management-worker@sha256:5237c1d570525c0f5de0ca2dcb0f4dda7dfd838b71a02830e821992255af5678
-    signerImage: gcr.io/k8s-staging-kmm/kernel-module-management-signimage@sha256:62aa54725ee70c3407f4eef54b9a0b55e8dbd423d728c521460efe2fca8508a9
+    image: gcr.io/k8s-staging-kmm/kernel-module-management-operator@sha256:012707b156055f3f965d1e220d9cb1f3fd72546442ba2a919ca3a527502dcb67
+    workerImage: gcr.io/k8s-staging-kmm/kernel-module-management-worker@sha256:8a4f2092a88f9e893ae40854756dd6086fc5ef208f26d072b31e0743944cf78b
+    signerImage: gcr.io/k8s-staging-kmm/kernel-module-management-signimage@sha256:fbe054adda4c5dce44400965339b8c5c3c3d7aaccc6424fcfe6cb4120c5c0824
     buildImage: gcr.io/kaniko-project/executor@sha256:4e7a52dd1f14872430652bb3b027405b8dfd17c4538751c620ac005741ef9698
     managerConfig: kmm-operator-manager-config
   webhookServer:
-    image: gcr.io/k8s-staging-kmm/kernel-module-management-webhook-server@sha256:0b45af84b0b316f71cd2ddfce772b85516899962fa5fb68d565ee4396d0b5a98
+    image: gcr.io/k8s-staging-kmm/kernel-module-management-webhook-server@sha256:cd8f2bebe256a5f1b3350cc35ca12f28ab2ff0f689c7a5485ca8227cb2ccf0d6
 
 node-feature-discovery:
   enabled: false
