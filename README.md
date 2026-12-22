@@ -127,10 +127,12 @@ any QAIC resources, so you create them in the steps below.
    kubectl apply -f qaic-pod.yaml
    kubectl get pod qaic-pod -w
    kubectl get resourceclaims
+   kubectl exec qaic-pod -- /opt/qti-aic/tools/qaic-util -q
    ```
 
    The pod starts on a QAIC node, and a `ResourceClaim` shows the allocated
-   accelerator.
+   accelerator. The pod can use the accelerator when `qaic-util` lists a
+   device with `Status:Ready`.
 
 6. Clean up:
 
