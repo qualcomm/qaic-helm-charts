@@ -1,0 +1,59 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+apiVersion: resource.k8s.io/v1
+kind: ResourceClaimTemplate
+metadata:
+  name: qaic-dra-06-claim
+  labels:
+    app.kubernetes.io/part-of: qaic-dra-workload-tests
+    qaic.qualcomm.com/test-case: "06"
+spec:
+  metadata:
+    labels:
+      app.kubernetes.io/part-of: qaic-dra-workload-tests
+      qaic.qualcomm.com/test-case: "06"
+  spec:
+    devices:
+      requests:
+        - name: qaic
+          exactly:
+            deviceClassName: qaic.qualcomm.com
+            allocationMode: ExactCount
+            count: 2
+      constraints:
+        - matchAttribute: qaic.qualcomm.com/pci_switch_l1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qaic-dra-06
+  labels:
+    app.kubernetes.io/part-of: qaic-dra-workload-tests
+    qaic.qualcomm.com/test-case: "06"
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/part-of: qaic-dra-workload-tests
+      qaic.qualcomm.com/test-case: "06"
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/part-of: qaic-dra-workload-tests
+        qaic.qualcomm.com/test-case: "06"
+    spec:
+      resourceClaims:
+        - name: qaic
+          resourceClaimTemplateName: qaic-dra-06-claim
+      containers:
+        - name: workload
+          image: docker.io/library/busybox:1.37
+          command:
+            - sh
+            - -c
+            - |
+              ls /dev/accel || true
+              sleep 3600
+          resources:
+            claims:
+              - name: qaic
