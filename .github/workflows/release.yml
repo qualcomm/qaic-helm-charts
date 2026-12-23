@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Shared with the docs workflow, which also pushes to gh-pages.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Publish charts to GitHub Pages

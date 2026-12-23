@@ -5,7 +5,7 @@ SPDX-License-Identifier: BSD-3-Clause-Clear
 
 # Operator-managed driver installation with KMM
 
-The [quickstart](../../README.md#quickstart) uses a QAIC driver that is
+The [installation](../install.md) uses a QAIC driver that is
 already installed on each node. Alternatively, the QAIC operator can install
 and manage the QAIC kernel modules and firmware itself, through
 [Kernel Module Management (KMM)](https://kmm.sigs.k8s.io/), a kubernetes-sigs
@@ -17,7 +17,7 @@ A `QAICDriver` uses this path when it sets `spec.stack.driver`. A pool without
 
 ## Requirements
 
-In addition to the [chart requirements](../../README.md#requirements):
+In addition to the [installation requirements](../install.md#before-you-begin):
 
 - [cert-manager](https://cert-manager.io/docs/installation/), installed and
   ready. The KMM webhook needs it.
@@ -203,3 +203,5 @@ it is upgraded.
 | Build fails with a compiler or module ABI error | The builder does not match the node distribution | Set `spec.stack.driver.build.builder` to `ubuntu-22.04` (gcc-12) or `ubuntu-24.04` (gcc-13) to match the node |
 | Load worker reports `Unknown symbol drm_sched_*` | The node did not provide `gpu_sched` (QAIC driver 1.22.0.56 and later) | Install the kernel package that contains `gpu_sched` |
 | Load worker `ImagePullBackOff` after a reboot or upgrade | The registry credentials expired | Refresh the pull secret in the operand namespace |
+
+[Documentation home](../README.md)

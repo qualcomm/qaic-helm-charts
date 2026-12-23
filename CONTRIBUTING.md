@@ -34,7 +34,7 @@ In general, contributors should develop on branches based off of `main` and pull
     git remote add upstream https://github.com/qualcomm/qaic-helm-charts.git
     ```
 
-1. Make your changes and make sure `make lint` still passes.
+1. Make your changes and make sure `make lint` and `make docs-check` still pass.
 1. Commit your changes using the [DCO](https://developercertificate.org/). You can attest to the DCO by commiting with the **-s** or **--signoff** options or manually adding the "Signed-off-by":
 
     ```bash
@@ -107,7 +107,26 @@ Then, in this repository:
    `X.Y.Z`.
 2. Carry over any other chart changes made in qaic-k8s `charts/qaic-operator`
    since the previous release.
-3. Run `make lint` and open a pull request.
+3. Update the chart version and image tags in `README.md` and `docs/`.
+4. Run `make lint` and `make docs-check`, and open a pull request.
+
+## Documentation
+
+The pages in `docs/` are published to
+<https://qualcomm.github.io/qaic-helm-charts/docs/>. When a change to `docs/`
+is merged to `main`, the docs workflow copies the pages to the `gh-pages`
+branch with `hack/stage-docs.sh`, and GitHub Pages renders the Markdown with
+its default Jekyll theme.
+
+- Link to other pages with relative links inside `docs/`, and to anything
+  outside `docs/` with an absolute URL.
+- Do not use `{{` or `{%`: Jekyll treats them as Liquid tags.
+- The DRA example manifests are in `docs/dra-examples/manifests`. A page shows
+  a manifest with a `<!-- manifest: <path> -->` comment before an empty
+  `yaml` code block. Run `./hack/check-docs.py --fix` to fill in the code
+  block after you change a manifest.
+
+`make docs-check` checks these rules, the license headers, and the links.
 
 ## Subchart dependencies
 

@@ -1,0 +1,56 @@
+# Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+# SPDX-License-Identifier: BSD-3-Clause-Clear
+
+name: Publish docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "hack/check-docs.py"
+      - "hack/stage-docs.sh"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Shared with the release workflow, which also pushes to gh-pages.
+concurrency:
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish docs to GitHub Pages
+    if: github.repository == 'qualcomm/qaic-helm-charts'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: make docs-check
+        run: make docs-check
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: gh-pages
+      # GitHub Pages renders the Markdown in gh-pages/docs with Jekyll. The Helm
+      # repository index.yaml on the same branch is left as is.
+      - name: Stage docs in gh-pages
+        run: ./hack/stage-docs.sh gh-pages
+      - name: Push gh-pages
+        working-directory: gh-pages
+        run: |
+          git add --all docs _config.yml index.html
+          if git diff --cached --quiet; then
+            echo "Docs are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish docs from ${GITHUB_SHA::7}"
+          git push origin HEAD:gh-pages

@@ -11,6 +11,9 @@ Helm charts for running Qualcomm® Cloud AI accelerators (QAIC) on Kubernetes.
 |---|---|
 | [`qaic-operator`](charts/qaic-operator/README.md) | The QAIC operator. It prepares QAIC nodes and makes their accelerators available to workloads through Dynamic Resource Allocation (DRA) or a device plugin |
 
+The [QAIC Kubernetes documentation](https://qualcomm.github.io/qaic-helm-charts/docs/)
+covers installation, upgrades, DRA, troubleshooting, and advanced integrations.
+
 ## Branches
 
 **main**: Primary development branch. Contributors should develop submissions based on this branch, and submit pull requests to this branch.
@@ -184,20 +187,22 @@ deploys: `qaic-operator` 0.3.1 deploys operator 0.3.1.
 
 ```
 charts/<chart>/   one directory per chart
-docs/             documentation beyond the chart READMEs
-hack/             helper scripts used by the Makefile
-Makefile          dependencies, lint, package
+docs/             documentation published to GitHub Pages
+hack/             helper scripts used by the Makefile and workflows
+Makefile          dependencies, lint, docs check, package
 ```
 
 ```sh
 make lint                            # fetch dependencies, lint, and render
+make docs-check                      # check the docs/ pages and links
 make package                         # write dist/<chart>-<version>.tgz
 ```
 
 To release a chart, bump `version` in its `Chart.yaml` and merge the change to
 `main`. The release workflow publishes each new chart version as a GitHub
 Release and adds it to the Helm repository index on the `gh-pages` branch.
-Chart changes merged without a version bump are not published.
+Chart changes merged without a version bump are not published. Changes to
+`docs/` are published to the same `gh-pages` branch, under `docs/`.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution process and for
 how chart content is kept in sync with the component sources.

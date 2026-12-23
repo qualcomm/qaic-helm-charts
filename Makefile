@@ -30,6 +30,10 @@ lint: dependencies ## Lint the chart and render it with and without optional sub
 	helm template t $(CHART_DIR) --set node-feature-discovery.enabled=true > /dev/null
 	helm template t $(CHART_DIR) --set kernel-module-management.enabled=true > /dev/null
 
+.PHONY: docs-check
+docs-check: ## Check the docs that are published to GitHub Pages.
+	./hack/check-docs.py
+
 .PHONY: package
 package: dependencies ## Package the chart into DIST_DIR at its Chart.yaml version.
 	mkdir -p $(DIST_DIR)
